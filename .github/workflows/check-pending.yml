@@ -27,5 +27,5 @@ jobs:
           for ref in ce538018a8 HEAD; do
             echo "SOURCE $ref"
             git restore --source=$ref src/audio/audio-for-preview.tsx
-            bunx vitest --run src/test/pending-audio.test.tsx --reporter=verbose || test "$ref" != HEAD
+            bunx vitest --browser.enabled --run src/test/pending-audio.test.tsx --reporter=verbose || test "$ref" != HEAD
           done
