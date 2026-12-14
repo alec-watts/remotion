@@ -1,0 +1,30 @@
+name: Compare copied canvas geometry and hit testing
+on:
+  push:
+    branches: [codex/preview-geometry-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: |
+          google-chrome --version
+          for ref in 6334849095 HEAD; do
+            echo "SOURCE $ref"
+            git restore --source=$ref packages/core/src/HtmlInCanvas.tsx
+            bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+            (cd packages/web-renderer && bunx vitest --run --project chromium src/test/html-in-canvas.test.tsx -t 'custom preview|custom blur|HtmlInCanvas resizes' --reporter=verbose) || echo "Review $ref"
+          done

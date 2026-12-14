@@ -70,7 +70,15 @@ const countDifferentPixels = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
 	return different;
 };
 
-test.for(['flow', 'ref'] as const)(
+test.for([
+	'flow',
+	'ref',
+	'flex',
+	'translate',
+	'css-scale',
+	'rotate',
+	'margin',
+] as const)(
 	'preserves custom preview %s semantics after a preceding sibling',
 	async (kind, t) => {
 		if (!supportsNativeHtmlInCanvas()) {
@@ -113,6 +121,40 @@ test.for(['flow', 'ref'] as const)(
 					countDifferentPixels(readPixels(visibleCanvas(), 160, 96), painted!),
 				).toBe(0);
 			});
+			const canvas = reportedHost.current!;
+			const parent = canvas.parentElement!;
+			const prev = parent.firstElementChild as HTMLElement;
+			if (kind === 'flex') {
+				parent.style.display = 'flex';
+				prev.style.width = '100px';
+			}
+			if (kind === 'margin') {
+				canvas.style.margin = '10px';
+			}
+			if (kind === 'translate' || kind === 'css-scale' || kind === 'rotate') {
+				const transform =
+					kind === 'translate'
+						? 'translate(40px,8px)'
+						: kind === 'rotate'
+							? 'rotate(10deg)'
+							: 'scale(0.8)';
+				for (const c of parent.querySelectorAll('canvas'))
+					c.style.transform = transform;
+			}
+			await new Promise<void>((resolve) =>
+				requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+			);
+			const xy = (el: HTMLCanvasElement) => {
+				const b = el.getBoundingClientRect();
+				return [b.left, b.top, b.width, b.height];
+			};
+			console.log(
+				'GEOM',
+				kind,
+				JSON.stringify(xy(canvas)),
+				JSON.stringify(xy(visibleCanvas())),
+			);
+			expect(xy(canvas)).toEqual(xy(visibleCanvas()));
 			const button = container.querySelector('button')!;
 			if (kind === 'ref') {
 				expect(reportedHost.current).not.toBeNull();
