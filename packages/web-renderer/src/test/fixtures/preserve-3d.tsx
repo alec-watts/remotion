@@ -52,33 +52,6 @@ const cubeFaces: [string, string][] = [
 ];
 
 const axisAlignedScenes: Record<string, React.ReactNode> = {
-	'wide flat plane exceeds common texture limits': (
-		<div style={preserve3d}>
-			<div
-				style={{
-					position: 'absolute',
-					left: 18,
-					top: 64,
-					width: 1600,
-					height: 32,
-					transformOrigin: '0 0',
-					transform: 'translateZ(1px) scaleX(0.0078125)',
-					backgroundColor: 'navy',
-				}}
-			>
-				<div
-					style={{
-						position: 'absolute',
-						left: 17920,
-						transform: 'translateZ(1px)',
-						width: 640,
-						height: 32,
-						backgroundColor: 'cyan',
-					}}
-				/>
-			</div>
-		</div>
-	),
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
@@ -404,4 +377,40 @@ export const preserve3dAxisAligned = {
 export const preserve3dRotated = {
 	...grid(rotatedScenes, 5),
 	id: 'preserve-3d-rotated',
+} as const;
+
+export const wideFlatPlane = {
+	id: 'wide-flat-plane',
+	width: 320,
+	height: 64,
+	fps: 30,
+	durationInFrames: 1,
+	component: () => (
+		<AbsoluteFill
+			style={{backgroundColor: 'white', transformStyle: 'preserve-3d'}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					left: 16,
+					top: 16,
+					width: 18432,
+					height: 32,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleX(0.015625)',
+					backgroundColor: 'navy',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						right: 0,
+						width: 2048,
+						height: 32,
+						backgroundColor: 'cyan',
+					}}
+				/>
+			</div>
+		</AbsoluteFill>
+	),
 } as const;
