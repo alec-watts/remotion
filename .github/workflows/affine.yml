@@ -52,11 +52,13 @@ jobs:
           });
           }}
           TSX
-          git restore --source=6334849095 src/drawing src/get-biggest-bounding-client-rect.ts
+          git restore --source=6334849095 src/drawing src/internal-state.ts
           bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
-          git restore src/drawing src/get-biggest-bounding-client-rect.ts
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve" || echo "Baseline above"
+          git restore src/drawing src/internal-state.ts
           sed -i 's/phase="base"/phase="candidate"/' src/test/zoom-probe.test.tsx
           bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve" --repeats 2
       - uses: actions/upload-artifact@v4
         if: always()
         with:

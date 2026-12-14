@@ -52,6 +52,32 @@ const cubeFaces: [string, string][] = [
 ];
 
 const axisAlignedScenes: Record<string, React.ReactNode> = {
+	'wide flat plane exceeds common texture limits': (
+		<div style={preserve3d}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 18,
+					top: 64,
+					width: 18432,
+					height: 32,
+					transformOrigin: '0 0',
+					transform: 'translateZ(1px) scaleX(0.0078125)',
+					backgroundColor: 'navy',
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						right: 0,
+						width: 2048,
+						height: 32,
+						backgroundColor: 'cyan',
+					}}
+				/>
+			</div>
+		</div>
+	),
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
