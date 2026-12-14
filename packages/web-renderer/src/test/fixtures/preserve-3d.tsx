@@ -52,6 +52,35 @@ const cubeFaces: [string, string][] = [
 ];
 
 const axisAlignedScenes: Record<string, React.ReactNode> = {
+	'fractional zoom keeps stripe edges sharp': (
+		<div style={preserve3d}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 26,
+					top: 42,
+					width: 128,
+					height: 96,
+					backgroundColor: 'navy',
+					transform: 'translateZ(1px) scale(1.25)',
+				}}
+			>
+				{Array.from({length: 8}, (_, i) => (
+					<div
+						key={i}
+						style={{
+							position: 'absolute',
+							left: i * 16,
+							top: 8,
+							width: 8,
+							height: 80,
+							backgroundColor: 'cyan',
+						}}
+					/>
+				))}
+			</div>
+		</div>
+	),
 	'nearer plane first in DOM': (
 		<div style={preserve3d}>
 			<div style={box('red', {transform: 'translateZ(20px)'})} />
@@ -130,6 +159,27 @@ const axisAlignedScenes: Record<string, React.ReactNode> = {
 				/>
 			</div>
 			<div style={box('blue', {transform: 'translateZ(30px)'}, true)} />
+		</div>
+	),
+	'child shadow extends past the transformed plane': (
+		<div
+			style={{
+				position: 'absolute',
+				left: 8,
+				top: 58,
+				width: 64,
+				height: 64,
+				transform: 'translateZ(1px)',
+			}}
+		>
+			<div
+				style={{
+					position: 'absolute',
+					inset: 0,
+					backgroundColor: 'navy',
+					filter: 'drop-shadow(96px 0 0 red)',
+				}}
+			/>
 		</div>
 	),
 };
