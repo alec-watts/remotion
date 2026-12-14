@@ -1,0 +1,78 @@
+name: Plane bounds comparison
+on:
+  push:
+    branches: [codex/plane-bounds-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          google-chrome --version
+          cat > src/test/zoom-probe.test.tsx <<'TSX'
+          import React from 'react';
+          import {test} from 'vitest';
+          import {server} from 'vitest/browser';
+          import {captureNativeReference,compareNativePixels} from './native-reference';
+          import {renderStillOnWeb} from '../render-still-on-web';
+          import '../symbol-dispose';
+          for(const zoom of [0,512,4096,18000]){
+          for(const mode of ['horizontal','vertical','nested','flat']){
+          test(mode+'-'+zoom,async()=>{
+          const vertical=mode==='vertical';
+          const composition={id:'Plane',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
+          <div style={{position:'absolute',inset:0,background:'white',perspective:128,perspectiveOrigin:'0 0'}}>
+          <div style={{position:'absolute',left:vertical?0:192,top:vertical?192:0,width:vertical?640:128,height:vertical?128:480,background:'navy',transformOrigin:'0 0',transform:vertical?'rotateX(-90deg)':'rotateY(90deg)',transformStyle:mode==='flat'?'flat':'preserve-3d'}}>
+          {zoom>0?<div style={{position:'absolute',top:vertical?-zoom:0,left:vertical?0:-zoom,width:16,height:16,background:'red'}}/>:null}
+          {mode==='nested'?<div style={{position:'absolute',left:16,top:16,width:32,height:64,background:'cyan',transform:'translateZ(4px)'}}/>:null}
+          </div></div>)};
+          const ref=await captureNativeReference(composition,0,{omitBackground:false});
+          const actual=await (await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false})).blob({format:'png'});
+          const diff=await compareNativePixels(ref,actual);
+          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
+          for(const [name,blob] of Object.entries({ref,actual})){
+          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
+          await server.commands.writeFile('results/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
+          }
+          });
+          }}
+          TSX
+          for arm in baseline candidate repeat; do
+            if [ "$arm" = candidate ]; then
+              sed -i '/includeDescendantFilters = false,/a onlyRoot = false,' src/get-biggest-bounding-client-rect.ts
+              sed -i '/if (computedStyle.overflow === .hidden.) {/i if (onlyRoot) break;' src/get-biggest-bounding-client-rect.ts
+              sed -i '/^\s*parentRect,$/a onlyRoot,' src/drawing/handle-3d-transform.ts
+              sed -i '/^\s*parentRect: DOMRect;/a onlyRoot: boolean;' src/drawing/handle-3d-transform.ts
+              sed -i 's/getBiggestBoundingClientRect(element)/getBiggestBoundingClientRect(element, true, false, onlyRoot)/' src/drawing/handle-3d-transform.ts
+              sed -i '/const tentativePrecomposeRect = getPrecomposeRectFor3DTransform({/a onlyRoot: preserve3d,' src/drawing/process-node.ts
+              git diff
+            else
+              git restore src/drawing src/get-biggest-bounding-client-rect.ts
+            fi
+            bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --reporter=verbose | tee "$arm.log"
+            mv results "$arm"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: projected
+          path: |
+            packages/web-renderer/baseline*
+            packages/web-renderer/candidate*
+            packages/web-renderer/repeat*
+
