@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: ubuntu-24.04
+    runs-on: macos-latest
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
@@ -23,9 +23,9 @@ jobs:
       - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
       - working-directory: packages/web-renderer
         run: |
-          bunx playwright install --with-deps webkit firefox
+          bunx playwright install webkit firefox
           git restore --source=9e196bc96ec39bef759623327b410efdcb480451 src/drawing
           bunx vitest --run src/test/svg-layout-viewport.test.tsx -t "relative nested selector|auto-height foreignObject" --reporter=verbose || echo "Baseline failures above"
           git restore src/drawing
-          bunx vitest --run src/test/svg-layout-viewport.test.tsx --reporter=verbose
+          bunx vitest --run src/test/svg-layout-viewport.test.tsx --reporter=verbose --repeats 2
 
