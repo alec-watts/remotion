@@ -16,6 +16,18 @@ test('should render many layers efficiently', async () => {
 	const blob = await still.blob({format: 'png'});
 	const {internalState} = still;
 
+	const bmp = await createImageBitmap(blob);
+	const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')!;
+	ctx.drawImage(bmp, 0, 0);
+	const rgba = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+	console.log(
+		'METRICS',
+		internalState.getDrawn3dPixels(),
+		internalState.getPrecomposedTiles(),
+		Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', rgba)))
+			.map((v) => v.toString(16).padStart(2, '0'))
+			.join(''),
+	);
 	await testImage({blob, testId: 'many layers'});
 	expect(internalState.getDrawn3dPixels()).toBeGreaterThanOrEqual(1338680);
 	expect(internalState.getDrawn3dPixels()).toBeLessThanOrEqual(2450963);

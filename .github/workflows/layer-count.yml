@@ -1,0 +1,32 @@
+name: Plane bounds comparison
+on:
+  push:
+    branches: [codex/layer-count-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 15
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          bunx playwright install --with-deps firefox webkit
+          for ref in 6334849095 196f4dc827 422a0a7fda; do
+            echo "Comparing $ref"
+            git restore --source=$ref src/drawing
+            bunx vitest --run src/test/many-layers.test.tsx || echo "Inspect assertions above"
+          done
