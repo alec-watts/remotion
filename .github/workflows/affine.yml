@@ -1,0 +1,65 @@
+name: Probe oversized affine textures
+on:
+  push:
+    branches: [codex/large-affine-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          google-chrome --version
+          cat > src/test/zoom-probe.test.tsx <<'TSX'
+          import React from 'react';
+          import {test} from 'vitest';
+          import {server} from 'vitest/browser';
+          import {captureNativeReference,compareNativePixels} from './native-reference';
+          import {renderStillOnWeb} from '../render-still-on-web';
+          import '../symbol-dispose';
+          const phase="base";
+          for(const zoom of [2048,4096,10240,17920]){
+          for(const mode of ['preserve-3d','flat']){
+          test(mode+'-'+zoom,async()=>{
+          const composition={id:'Own',width:320,height:120,durationInFrames:1,fps:30,component:()=>(
+          <div style={{position:'absolute',inset:0,background:'white',transformStyle:'preserve-3d'}}>
+          <div style={{position:'absolute',left:20,top:20,width:1600,height:600,transformStyle:mode,transformOrigin:'0 0',transform:'translateZ(1px) scale3d(0.015625, 0.125, 1)',background:'navy'}}>
+          <div style={{position:'absolute',left:zoom,top:0,width:640,height:400,transform:'translateZ(1px)',background:'cyan'}}/>
+          </div></div>)};
+          const ref=await captureNativeReference(composition,0,{omitBackground:false});
+          const still=await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false});console.log("COST",mode,zoom,still.internalState.getDrawn3dPixels());const actual=await still.blob({format:'png'});
+          const diff=await compareNativePixels(ref,actual);
+          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
+          for(const [name,blob] of Object.entries({ref,actual})){
+          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
+          await server.commands.writeFile('results/'+phase+'/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
+          }
+          });
+          }}
+          TSX
+          git restore --source=6334849095 src/drawing src/get-biggest-bounding-client-rect.ts
+          bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
+          git restore src/drawing src/get-biggest-bounding-client-rect.ts
+          sed -i 's/phase="base"/phase="candidate"/' src/test/zoom-probe.test.tsx
+          bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined
+          path: packages/web-renderer/results
+
