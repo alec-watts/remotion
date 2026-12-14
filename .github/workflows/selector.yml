@@ -1,0 +1,67 @@
+name: Check WebKit corner repair selector pixels
+on:
+  push:
+    branches: [codex/webkit-selector-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          bunx playwright install --with-deps webkit
+          cat > src/test/corner-paint.test.ts <<'TS'
+          import {test,expect} from 'vitest';
+          import '../symbol-dispose';
+          import {turnSvgIntoDrawable} from '../drawing/turn-svg-into-drawable';
+          import {server} from 'vitest/browser';
+          const phase='before';
+          test('honors style attribute selectors after WebKit corner repair',async()=>{
+          const host=document.createElement('div');
+          host.innerHTML='<svg width="160" height="120" xmlns="http://www.w3.org/2000/svg"><style></style><foreignObject width="160" height="120"><div xmlns="http://www.w3.org/1999/xhtml"></div></foreignObject></svg>';
+          document.body.append(host);
+          const svg=host.querySelector('svg')!;
+          const box=host.querySelector('div')!;
+          Object.assign(box.style,{width:'160px',height:'120px',backgroundColor:'red',borderRadius:'30px'});
+          box.style.setProperty('corner-shape','bevel');
+          const css=box.getAttribute('style');
+          svg.querySelector('style')!.textContent='[style='+JSON.stringify(css)+'] {background-color:blue !important}';
+          const mounted=getComputedStyle(box).backgroundColor;
+          const img=await turnSvgIntoDrawable(svg,null);
+          const canvas=document.createElement('canvas');
+          canvas.width=160;canvas.height=120;
+          const ctx=canvas.getContext('2d')!;
+          ctx.drawImage(img,0,0);
+          const pixel=Array.from(ctx.getImageData(80,60,1,1).data);
+          console.log('CORNER',phase,css,mounted,JSON.stringify(pixel),decodeURIComponent(img.src).slice(-790));
+          await server.commands.writeFile('results/'+phase+'.png',canvas.toDataURL().split(',')[1],'base64');
+          host.remove();
+          expect(mounted).toBe('rgb(0, 0, 255)');
+          expect(pixel).toEqual([0,0,255,255]);
+          });
+          TS
+          git restore --source=6334849095 src/drawing
+          bunx vitest --run --project webkit src/test/corner-paint.test.ts || echo 'Inspect baseline'
+          git restore src/drawing
+          sed -i "s/phase='before'/phase='after'/" src/test/corner-paint.test.ts
+          bunx vitest --run --project webkit src/test/corner-paint.test.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: corner
+          path: packages/web-renderer/results

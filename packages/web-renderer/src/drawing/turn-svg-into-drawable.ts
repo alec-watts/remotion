@@ -105,7 +105,7 @@ export const turnSvgIntoDrawable = (
 
 	const authoredElements =
 		textElements.length > 0 ? [svg, ...svg.querySelectorAll('*')] : null;
-	const authoredStyles =
+	let authoredStyles =
 		authoredElements?.map((element) => element.getAttribute('style')) ?? null;
 	const authoredMedia =
 		authoredElements?.map((element) => element.getAttribute('media')) ?? null;
@@ -127,7 +127,8 @@ export const turnSvgIntoDrawable = (
 	}
 
 	// Restoring the attribute makes the browser parse it again.
-	const originalStyle = getRepairedStyle(svg) ?? svg.getAttribute('style');
+	const rootStyle = svg.getAttribute('style');
+	const originalStyle = getRepairedStyle(svg) ?? rootStyle;
 	const originalWidth = svg.getAttribute('width');
 	const originalHeight = svg.getAttribute('height');
 	const needsExplicitDimensions =
@@ -180,6 +181,15 @@ export const turnSvgIntoDrawable = (
 			? svg
 			: (svg.cloneNode(true) as SVGSVGElement);
 	if (hasRepairedStyles) {
+		if (!authoredStyles && styles.length > 0) {
+			authoredStyles = [
+				rootStyle,
+				...Array.from(svg.querySelectorAll('*'), (node) =>
+					node.getAttribute('style'),
+				),
+			];
+		}
+
 		[
 			svgForSerialization,
 			...svgForSerialization.querySelectorAll('[style]'),
