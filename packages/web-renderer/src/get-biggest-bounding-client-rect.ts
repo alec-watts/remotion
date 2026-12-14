@@ -54,6 +54,7 @@ export const getBiggestBoundingClientRect = (
 	element: HTMLElement | SVGElement,
 	includePaintOutsets = true,
 	includeDescendantFilters = false,
+	onlyRoot = false,
 ) => {
 	const treeWalker = document.createTreeWalker(
 		element,
@@ -221,6 +222,8 @@ export const getBiggestBoundingClientRect = (
 				textOverflow.bottom +
 				filterOutsets.bottom,
 		);
+
+		if (onlyRoot) break;
 
 		if (computedStyle.overflow === 'hidden') {
 			if (!skipToNextNonDescendant(treeWalker)) {

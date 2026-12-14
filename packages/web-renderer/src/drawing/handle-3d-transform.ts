@@ -6,9 +6,11 @@ import {transformIn3d} from './transform-in-3d';
 
 export const getPrecomposeRectFor3DTransform = ({
 	element,
+	onlyRoot,
 	parentRect,
 	matrix,
 }: {
+	onlyRoot: boolean;
 	element: HTMLElement | SVGElement;
 	parentRect: DOMRect;
 	matrix: DOMMatrix;
@@ -17,6 +19,7 @@ export const getPrecomposeRectFor3DTransform = ({
 		element,
 		true,
 		true,
+		onlyRoot,
 	);
 
 	const biggestPossiblePretransformRect = getPreTransformRect(
