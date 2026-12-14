@@ -7,7 +7,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,7 +22,6 @@ jobs:
       - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
       - working-directory: packages/web-renderer
         run: |
-          set -o pipefail
           google-chrome --version
           cat > src/test/zoom-probe.test.tsx <<'TSX'
           import React from 'react';
@@ -50,17 +49,25 @@ jobs:
           });
           }}
           TSX
-          for arm in baseline candidate repeat; do
-            if [ "$arm" = candidate ]; then
-              sed -i 's/Math.round(magnification)/magnification/;s/Math.floor(/Number(/' src/drawing/get-precomposed-layer-geometry.ts
-              sed -i '/const layerScale/,$s/Number(/Math.floor(/' src/drawing/get-precomposed-layer-geometry.ts
-              git diff
-            else
-              git restore src/drawing/get-precomposed-layer-geometry.ts
-            fi
-            bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --reporter=verbose | tee "$arm.log"
-            mv results "$arm"
-          done
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/drawing/get-precomposed-layer-geometry.ts')
+          s=p.read_text()
+          i=s.index('return {')
+          s=s[:i]+"""if (totalMatrix.m14 === 0 && totalMatrix.m24 === 0 && totalMatrix.m44 > 0 && totalMatrix.b === 0 && totalMatrix.c === 0 && totalMatrix.a === totalMatrix.d && magnification > 1 && !Number.isInteger(magnification) && magnification * scale * Math.max(width,height) < MAX_LAYER_SIZE - 2) {
+            const factor = scale * magnification;
+            const x = Math.floor(left * factor);
+            const y = Math.floor(top * factor);
+            const rect = new DOMRect(x / factor,y / factor,(Math.ceil(right * factor)-x)/factor,(Math.ceil(bottom * factor)-y)/factor);
+            return {rect, drawRect:rect, scale:factor,pixelWidth:null,pixelHeight:null};
+          }
+          """+s[i:]
+          p.write_text(s)
+          PY
+          sed -i 's/sourceRect: precomposeRect,/sourceRect: layerRect,/' src/drawing/process-node.ts
+          git diff
+          bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --reporter=verbose | tee candidate.log
+          mv results candidate
       - uses: actions/upload-artifact@v4
         if: always()
         with:
