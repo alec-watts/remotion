@@ -1,0 +1,31 @@
+name: Explicit and perspective zoom
+on:
+  push:
+    branches: [codex/dual-zoom-check-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 15
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          git restore --source=6334849095ea853a2a3b1ef50c96ec52372b801c src/drawing
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t 'orders preserve' || echo 'Original result above'
+          git restore src/drawing
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t 'orders preserve' --repeats 2
+
