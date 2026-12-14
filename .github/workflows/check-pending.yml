@@ -1,0 +1,33 @@
+name: Compare startup state synchronization
+on:
+  push:
+    branches: [codex/video-pending-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/media --concurrency=3
+      - working-directory: packages/media
+        run: |
+          bunx playwright install chromium
+          mkdir -p ../example-videos/node_modules/.videos
+          curl -fsSL --retry 3 https://remotion.media/bigbuckbunny.mp4 -o ../example-videos/node_modules/.videos/bigbuckbunny.mp4
+          for ref in 41348b9afb HEAD; do
+            echo "SOURCE $ref"
+            git restore --source=$ref src/media-player.ts src/use-common-effects.ts
+            bunx vitest --browser.enabled --run src/test/media-player.test.ts -t 'startup seek' --reporter=verbose || test "$ref" != HEAD
+          done
