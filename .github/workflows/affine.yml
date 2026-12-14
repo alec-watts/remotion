@@ -52,12 +52,32 @@ jobs:
           });
           }}
           TSX
+          cat >> src/test/zoom-probe.test.tsx <<'TSX'
+          for(const variant of ['single','gap']){
+          test(variant, async()=>{
+          const composition={id:'Wide',width:180,height:180,durationInFrames:1,fps:30,component:()=>(
+          <div style={{position:'absolute',inset:0,background:'white',transformStyle:'preserve-3d'}}>
+          <div style={{position:'absolute',left:18,top:64,width:variant==='single'?18432:1600,height:32,transformOrigin:'0 0',transform:'translateZ(1px) scaleX(0.0078125)',background:'navy'}}>
+          <div style={{position:'absolute',left:variant==='single'?16384:17920,width:variant==='single'?2048:640,height:32,background:'cyan'}}/>
+          </div></div>)};
+          const ref=await captureNativeReference(composition,0,{omitBackground:false});
+          const still=await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false});
+          const actual=await still.blob({format:'png'});
+          console.log('RESULT',variant,still.internalState.getDrawn3dPixels(),(await compareNativePixels(ref,actual)).mismatchedPixels);
+          for(const [name,blob] of Object.entries({ref,actual})){
+          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
+          await server.commands.writeFile('results/'+phase+'/'+variant+'-'+name+'.png',base64,'base64');
+          }
+          });
+          }
+          TSX
           git restore --source=6334849095 src/drawing src/internal-state.ts
           bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
           bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve" || echo "Baseline above"
           git restore src/drawing src/internal-state.ts
           sed -i 's/phase="base"/phase="candidate"/' src/test/zoom-probe.test.tsx
           bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
+          sed -i '/const factor = scale/i\        console.log("FALLBACK",sourceCanvas.width,sourceCanvas.height,JSON.stringify(sourceRect),JSON.stringify(destRect),matrix.toString());' src/drawing/transform-in-3d.ts
           bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve" --repeats 2
       - uses: actions/upload-artifact@v4
         if: always()
