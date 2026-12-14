@@ -394,7 +394,7 @@ export const wideFlatPlane = {
 					position: 'absolute',
 					left: 16,
 					top: 16,
-					width: 18432,
+					width: 1600,
 					height: 32,
 					transformOrigin: '0 0',
 					transform: 'translateZ(1px) scaleX(0.015625)',
@@ -404,8 +404,8 @@ export const wideFlatPlane = {
 				<div
 					style={{
 						position: 'absolute',
-						right: 0,
-						width: 2048,
+						left: 17920,
+						width: 640,
 						height: 32,
 						backgroundColor: 'cyan',
 					}}
