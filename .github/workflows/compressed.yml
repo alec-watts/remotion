@@ -71,7 +71,7 @@ jobs:
           });
           }
           TSX
-          git restore --source=6334849095 src/drawing src/internal-state.ts
+          git restore --source=c7003edf18 src/drawing src/internal-state.ts
           bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
           bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve" || echo "Baseline above"
           git restore src/drawing src/internal-state.ts
