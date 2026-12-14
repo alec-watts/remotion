@@ -1,5 +1,6 @@
 import {splitAtTopLevel} from './background-image-rect';
 import {getSvgClipForPrecompositing} from './clip-path';
+import {isScaleTooBig} from './get-pretransform-rect';
 import {hasAnyTransformCssValue, hasTransformCssValue} from './has-transform';
 import {preserves3d} from './isolation';
 import {makeDOMMatrix} from './make-dom-matrix';
@@ -509,7 +510,22 @@ export const calculateTransforms = ({
 		throw new Error('Element computed style not found');
 	}
 
-	const needs3DTransformViaWebGL = !totalMatrix.is2D;
+	// An axis-aligned scale can compress a wide plane without turning it
+	// edge-on. Paint directly rather than allocating its unscaled texture.
+	const needs3DTransformViaWebGL =
+		!totalMatrix.is2D &&
+		!(
+			totalMatrix.m14 === 0 &&
+			totalMatrix.m24 === 0 &&
+			totalMatrix.m44 === 1 &&
+			totalMatrix.m13 === 0 &&
+			totalMatrix.m23 === 0 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			totalMatrix.a !== 0 &&
+			totalMatrix.d !== 0 &&
+			isScaleTooBig(totalMatrix)
+		);
 	const needsMaskImage = maskImageInfo !== null;
 	const needsFilterPrecompositing = filterForPrecompositing !== null;
 

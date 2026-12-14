@@ -3,7 +3,7 @@
 // > You're rotating around the X-axis by ~89.96°, which means the Y-axis gets compressed to ⁠cos(89.96°) ≈ 0.000691 of its original size in the viewport.
 const MAX_SCALE_FACTOR = 100;
 
-const isScaleTooBig = (matrix: DOMMatrix) => {
+export const isScaleTooBig = (matrix: DOMMatrix) => {
 	const origin = new DOMPoint(0, 0).matrixTransform(matrix);
 	const unitX = new DOMPoint(1, 0).matrixTransform(matrix);
 	const unitY = new DOMPoint(0, 1).matrixTransform(matrix);
