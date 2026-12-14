@@ -51,7 +51,20 @@ export const getPrecomposedLayerGeometry = ({
 			totalMatrix.a === totalMatrix.d &&
 			totalMatrix.a > totalMatrix.m44
 		) {
-			const zoom = totalMatrix.a / totalMatrix.m44;
+			const rawZoom = totalMatrix.a / totalMatrix.m44;
+			const size = Math.max(dimensions.width, dimensions.height) * scale;
+			const zoom =
+				size > 0 &&
+				Math.abs(size * rawZoom - Math.round(size * rawZoom)) < 0.001
+					? Math.round(size * rawZoom) / size
+					: rawZoom;
+			console.log(
+				'GEOMETRY',
+				rawZoom,
+				zoom,
+				totalMatrix.e / totalMatrix.m44,
+				totalMatrix.f / totalMatrix.m44,
+			);
 			const density = scale * zoom;
 			const offsetX = scale * (totalMatrix.e / totalMatrix.m44 - parentRect.x);
 			const offsetY = scale * (totalMatrix.f / totalMatrix.m44 - parentRect.y);

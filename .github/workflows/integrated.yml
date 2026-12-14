@@ -1,7 +1,7 @@
-name: Combined 3D regression check
+name: Check rounding of projected grid
 on:
   push:
-    branches: [codex/integrated-3d-dec14]
+    branches: [codex/zoom-grid-dec14]
 permissions:
   contents: read
 jobs:
@@ -51,61 +51,7 @@ jobs:
           });
           }}
           TSX
-          cat > src/test/shadow-probe.test.tsx <<'TSX'
-          import React from 'react';
-          import {test} from 'vitest';
-          import {server} from 'vitest/browser';
-          import {captureNativeReference,compareNativePixels} from './native-reference';
-          import {renderStillOnWeb} from '../render-still-on-web';
-          import '../symbol-dispose';
-          for(const zoom of [0,1,2,3]){
-          for(const mode of ['filter','plane','both','control']){
-          test(mode+'-'+zoom,async()=>{
-          const composition={id:'Shadow',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
-          <div style={{position:'absolute',inset:0,background:'white'}}>
-          <div style={{position:'absolute',left:zoom===1?-80:40,top:80,width:64,height:64,transform:mode==='plane'||mode==='both'?'translateZ(1px)':undefined,filter:mode==='filter'||mode==='both'?'brightness(1)':undefined,overflow:zoom===3?'hidden':undefined}}>
-          <div style={{position:'absolute',inset:0,background:'navy',filter:'drop-shadow(128px 0 '+(zoom===2?'6':'0')+'px red)'}}/>
-          </div></div>)};
-          const ref=await captureNativeReference(composition,0,{omitBackground:false});
-          const actual=await (await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false})).blob({format:'png'});
-          const diff=await compareNativePixels(ref,actual);
-          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
-          for(const [name,blob] of Object.entries({ref,actual})){
-          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
-          await server.commands.writeFile('results/shadow/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
-          }
-          });
-          }}
-          TSX
-          cat > src/test/plane-probe.test.tsx <<'TSX'
-          import React from 'react';
-          import {test} from 'vitest';
-          import {server} from 'vitest/browser';
-          import {captureNativeReference,compareNativePixels} from './native-reference';
-          import {renderStillOnWeb} from '../render-still-on-web';
-          import '../symbol-dispose';
-          for(const zoom of [0,512,4096,18000]){
-          for(const mode of ['horizontal','vertical','nested','flat']){
-          test(mode+'-'+zoom,async()=>{
-          const vertical=mode==='vertical';
-          const composition={id:'Plane',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
-          <div style={{position:'absolute',inset:0,background:'white',perspective:128,perspectiveOrigin:'0 0'}}>
-          <div style={{position:'absolute',left:vertical?0:192,top:vertical?192:0,width:vertical?640:128,height:vertical?128:480,background:'navy',transformOrigin:'0 0',transform:vertical?'rotateX(-90deg)':'rotateY(90deg)',transformStyle:mode==='flat'?'flat':'preserve-3d'}}>
-          {zoom>0?<div style={{position:'absolute',top:vertical?-zoom:0,left:vertical?0:-zoom,width:16,height:16,background:'red'}}/>:null}
-          {mode==='nested'?<div style={{position:'absolute',left:16,top:16,width:32,height:64,background:'cyan',transform:'translateZ(4px)'}}/>:null}
-          </div></div>)};
-          const ref=await captureNativeReference(composition,0,{omitBackground:false});
-          const actual=await (await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false})).blob({format:'png'});
-          const diff=await compareNativePixels(ref,actual);
-          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
-          for(const [name,blob] of Object.entries({ref,actual})){
-          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
-          await server.commands.writeFile('results/plane/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
-          }
-          });
-          }}
-          TSX
-          bunx vitest --run --project chromium src/test/{zoom,shadow,plane}-probe.test.tsx --maxWorkers=1 --reporter=verbose
+          bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --maxWorkers=1 --reporter=verbose
           bunx vitest --run --project chromium src/test/filter-outsets.test.ts
           bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve"
       - uses: actions/upload-artifact@v4
