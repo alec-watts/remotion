@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 12
+          fetch-depth: 18
       - uses: actions/setup-node@v6
         with:
           node-version: 26
@@ -73,4 +73,39 @@ jobs:
             packages/web-renderer/baseline*
             packages/web-renderer/candidate*
             packages/web-renderer/repeat*
+      - working-directory: packages/web-renderer
+        run: |
+          mkdir -p screen && cp -R baseline candidate screen/ && cd screen
+          npm install --no-save --prefix . playwright@1.58.2 --ignore-scripts
+          npx playwright install ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir evidence
+          cat > record.mjs <<'JS'
+          import {chromium} from 'playwright';
+          import fs from 'node:fs';
+          import {pathToFileURL} from 'node:url';
+          const browser = await chromium.launch({channel:'chrome'});
+          const size = {width:1040,height:570};
+          const page = await browser.newPage({viewport:size,recordVideo:{dir:'capture',size}});
+          const labels=['Chrome reference','Remotion 4.0.550','Aligned capture'];
+          const paths=['baseline/scale-1.25-ref.png','baseline/scale-1.25-actual.png','candidate/scale-1.25-actual.png'];
+          const html = `<style>body{margin:26px;background:#17202b;color:#fff;font:20px Arial}main{display:flex;gap:14px}section{width:320px}h1{font-size:25px;margin:0 0 15px}button{font:17px Arial;padding:6px 14px;margin:16px 0}img{display:block;margin:10px 0}div{height:160px;overflow:hidden}div img{image-rendering:pixelated;transform-origin:top left;transform:scale(8);position:relative;top:-720px;left:-592px;margin:0}p{font-size:16px;margin:0 0 8px}</style><h1>CSS 3D plane at 1.25× zoom</h1><main>${labels.map((l,i)=>'<section>'+l+'<img src="'+paths[i]+'"><aside hidden><p>8× detail</p><div><img src="'+paths[i]+'"></div></aside></section>').join('')}</main><button onclick="document.querySelectorAll('aside').forEach(a=>a.hidden=!a.hidden)">Toggle edge detail</button>`;
+          fs.writeFileSync('index.html',html);
+          await page.goto(pathToFileURL(process.cwd()+'/index.html').href);
+          await page.waitForTimeout(1400);
+          await page.getByRole('button').click();
+          await page.waitForTimeout(3600);
+          await page.screenshot({path:'evidence/comparison.png'});
+          await page.close();
+          await page.video().saveAs('evidence/recording.webm');
+          await browser.close();
+          JS
+          node record.mjs
+          ffmpeg -loglevel error -i evidence/recording.webm -vf "fps=4,split[a][b];[a]palettegen[p];[b][p]paletteuse" evidence/comparison.gif
+          cp baseline/scale-1.25-{actual,ref}.png evidence/
+          cp candidate/scale-1.25-actual.png evidence/patched.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recording
+          path: packages/web-renderer/screen/evidence/
 
