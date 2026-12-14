@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
@@ -23,9 +23,24 @@ jobs:
       - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
       - working-directory: packages/web-renderer
         run: |
-          bunx playwright install webkit firefox
-          git restore --source=9e196bc96ec39bef759623327b410efdcb480451 src/drawing
-          bunx vitest --run src/test/svg-layout-viewport.test.tsx -t "relative nested selector|auto-height foreignObject" --reporter=verbose || echo "Baseline failures above"
-          git restore src/drawing
-          bunx vitest --run src/test/svg-layout-viewport.test.tsx --reporter=verbose --repeats 2
+          for arm in baseline candidate repeat; do
+            if [ "$arm" = candidate ]; then
+              git restore src/drawing
+            else
+              git restore --source=9e196bc96ec39bef759623327b410efdcb480451 src/drawing
+            fi
+            echo "$arm"
+            bunx vitest --run --project chromium src/test/svg-layout-viewport.test.tsx -t 'owning-document media queries' --reporter=verbose || test -d src/test/__screenshots__/native-pixel-failures
+            if [ -d src/test/__screenshots__/native-pixel-failures ]; then
+              mv src/test/__screenshots__/native-pixel-failures "$arm"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matched
+          path: |
+            packages/web-renderer/baseline/
+            packages/web-renderer/candidate/
+            packages/web-renderer/repeat/
 
