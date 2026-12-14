@@ -1,0 +1,36 @@
+name: Plane bounds comparison
+on:
+  push:
+    branches: [codex/finite-review-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          git restore --source=196f4dc827fa77c6773e44af8617ec1980851e99 src/drawing
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t 'orders preserve' || echo 'Review regression above'
+          git restore src/drawing
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t 'orders preserve' --repeats 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-diffs
+          path: packages/web-renderer/src/test/__screenshots__/native-pixel-failures/
+
