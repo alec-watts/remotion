@@ -1,0 +1,31 @@
+name: Verify scoped corner selector fix
+on:
+  push:
+    branches: [codex/corner-scope-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          bunx playwright install --with-deps webkit firefox
+          for browser in chromium webkit firefox; do
+            echo "PROJECT $browser"
+            timeout 120s bunx vitest --run --project $browser src/test/svg-corner-serialization.test.ts --reporter=verbose || echo "Failure in $browser"
+          done
