@@ -7,7 +7,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,6 +22,7 @@ jobs:
       - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
       - working-directory: packages/web-renderer
         run: |
+          set -o pipefail
           google-chrome --version
           cat > src/test/zoom-probe.test.tsx <<'TSX'
           import React from 'react';
