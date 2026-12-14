@@ -22,10 +22,13 @@ jobs:
       - run: bun ci
       - run: |
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
-          git fetch --no-tags --depth=1 origin 1c3e0a6a0d1ceb6e674a8aa9af75e6b256962b2b
-          for ref in 1c3e0a6a0d1ceb6e674a8aa9af75e6b256962b2b HEAD; do
+          for ref in draft HEAD; do
             echo "SOURCE $ref"
-            git restore --source=$ref packages/core/src/HtmlInCanvas.tsx
+            git restore --source=HEAD packages/core/src/HtmlInCanvas.tsx
+            if [ "$ref" = draft ]; then
+              git restore --source=6334849095 packages/core/src/HtmlInCanvas.tsx
+              git apply draft.patch
+            fi
             bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
             (cd packages/web-renderer && bunx vitest --run --project chromium src/test/html-in-canvas.test.tsx --reporter=verbose) || test "$ref" != HEAD
           done
