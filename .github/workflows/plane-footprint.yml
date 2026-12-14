@@ -33,7 +33,7 @@ jobs:
           import {renderStillOnWeb} from '../render-still-on-web';
           import '../symbol-dispose';
           const phase="base";
-          for(const zoom of [2000,10000,18000]){
+          for(const zoom of [2048,4096,10240,17920]){
           for(const mode of ['preserve-3d','flat']){
           test(mode+'-'+zoom,async()=>{
           const composition={id:'Own',width:320,height:120,durationInFrames:1,fps:30,component:()=>(
@@ -54,10 +54,11 @@ jobs:
           TSX
           git restore --source=6334849095 src/drawing src/get-biggest-bounding-client-rect.ts
           bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "sizes a preserve" || echo "Check baseline"
           git restore src/drawing src/get-biggest-bounding-client-rect.ts
           sed -i 's/phase="base"/phase="candidate"/' src/test/zoom-probe.test.tsx
           bunx vitest --run --project chromium src/test/zoom-probe.test.tsx
-          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve"
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve|sizes a preserve"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
