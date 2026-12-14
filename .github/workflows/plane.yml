@@ -56,7 +56,7 @@ jobs:
             if [ "$arm" = candidate ]; then
               sed -i '/includeDescendantFilters = false,/a onlyRoot = false,' src/get-biggest-bounding-client-rect.ts
               sed -i '/if (computedStyle.overflow === .hidden.) {/i if (onlyRoot) break;' src/get-biggest-bounding-client-rect.ts
-              sed -i '/^\s*parentRect,$/a onlyRoot,' src/drawing/handle-3d-transform.ts
+              sed -i '10a onlyRoot,' src/drawing/handle-3d-transform.ts
               sed -i '/^\s*parentRect: DOMRect;/a onlyRoot: boolean;' src/drawing/handle-3d-transform.ts
               sed -i 's/getBiggestBoundingClientRect(element)/getBiggestBoundingClientRect(element, true, false, onlyRoot)/' src/drawing/handle-3d-transform.ts
               sed -i '/const tentativePrecomposeRect = getPrecomposeRectFor3DTransform({/a onlyRoot: preserve3d,' src/drawing/process-node.ts
