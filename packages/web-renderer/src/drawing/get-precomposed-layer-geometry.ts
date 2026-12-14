@@ -11,7 +11,7 @@ export const getPrecomposedLayerGeometry = ({
 	is3DPrecomposition,
 }: {
 	precomposeRect: DOMRect;
-	dimensions: Pick<DOMRect, 'width' | 'height'>;
+	dimensions: Pick<DOMRect, 'width' | 'height' | 'left' | 'top'>;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 	scale: number;
@@ -64,27 +64,24 @@ export const getPrecomposedLayerGeometry = ({
 					? Math.round(projected) / extent
 					: projectedZoom;
 			const density = scale * zoom;
-			const offsetX = scale * (totalMatrix.e / totalMatrix.m44 - parentRect.x);
-			const offsetY = scale * (totalMatrix.f / totalMatrix.m44 - parentRect.y);
+			const offsetX = -dimensions.left * density;
+			const offsetY = -dimensions.top * density;
 			const x = Math.floor(left * density + offsetX);
 			const y = Math.floor(top * density + offsetY);
 			const w = Math.ceil(right * density + offsetX) - x;
 			const h = Math.ceil(bottom * density + offsetY) - y;
 			if (
 				!Number.isInteger(zoom) &&
-				// Keep the existing sampling for boxes with subpixel projected sizes.
-				Number.isInteger(dimensions.width * density) &&
-				Number.isInteger(dimensions.height * density) &&
 				Math.max(w, h) <= MAX_LAYER_SIZE &&
 				// createLayer rounds its allocation up. Avoid a spurious extra texel.
-				Math.ceil((w / density) * density) === w &&
-				Math.ceil((h / density) * density) === h
+				true &&
+				true
 			) {
 				const aligned = new DOMRect(
 					(x - offsetX) / density,
 					(y - offsetY) / density,
-					w / density,
-					h / density,
+					(w - 1e-8) / density,
+					(h - 1e-8) / density,
 				);
 				return {
 					rect: aligned,
