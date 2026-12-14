@@ -4,12 +4,14 @@ const MAX_LAYER_SIZE = 4096;
 
 export const getPrecomposedLayerGeometry = ({
 	precomposeRect,
+	dimensions,
 	totalMatrix,
 	parentRect,
 	scale,
 	is3DPrecomposition,
 }: {
 	precomposeRect: DOMRect;
+	dimensions: Pick<DOMRect, 'width' | 'height'>;
 	totalMatrix: DOMMatrix;
 	parentRect: DOMRect;
 	scale: number;
@@ -37,6 +39,63 @@ export const getPrecomposedLayerGeometry = ({
 						);
 					}),
 				);
+		// A front-facing plane has a constant zoom, even under perspective.
+		// Align both ends of the texture to its raster grid. Otherwise the
+		// rounded canvas size stretches the last partial pixel across the plane.
+		if (
+			totalMatrix.m14 === 0 &&
+			totalMatrix.m24 === 0 &&
+			totalMatrix.m44 > 0 &&
+			totalMatrix.b === 0 &&
+			totalMatrix.c === 0 &&
+			totalMatrix.a === totalMatrix.d &&
+			totalMatrix.a > totalMatrix.m44
+		) {
+			const projectedZoom = totalMatrix.a / totalMatrix.m44;
+			// CSS matrix serialization can move a projected edge by a fraction
+			// of a pixel. Only recover the grid within 1/1000 of a device pixel
+			// on the longer axis and still require both dimensions to align.
+			const extent = Math.max(dimensions.width, dimensions.height) * scale;
+			const projected = extent * projectedZoom;
+			const zoom =
+				totalMatrix.m44 !== 1 &&
+				extent > 0 &&
+				Math.abs(projected - Math.round(projected)) < 0.001
+					? Math.round(projected) / extent
+					: projectedZoom;
+			const density = scale * zoom;
+			const offsetX = scale * (totalMatrix.e / totalMatrix.m44 - parentRect.x);
+			const offsetY = scale * (totalMatrix.f / totalMatrix.m44 - parentRect.y);
+			const x = Math.floor(left * density + offsetX);
+			const y = Math.floor(top * density + offsetY);
+			const w = Math.ceil(right * density + offsetX) - x;
+			const h = Math.ceil(bottom * density + offsetY) - y;
+			if (
+				!Number.isInteger(zoom) &&
+				// Keep the existing sampling for boxes with subpixel projected sizes.
+				Number.isInteger(dimensions.width * density) &&
+				Number.isInteger(dimensions.height * density) &&
+				Math.max(w, h) <= MAX_LAYER_SIZE &&
+				// createLayer rounds its allocation up. Avoid a spurious extra texel.
+				Math.ceil((w / density) * density) === w &&
+				Math.ceil((h / density) * density) === h
+			) {
+				const aligned = new DOMRect(
+					(x - offsetX) / density,
+					(y - offsetY) / density,
+					w / density,
+					h / density,
+				);
+				return {
+					rect: aligned,
+					drawRect: aligned,
+					scale: density,
+					pixelWidth: null,
+					pixelHeight: null,
+				};
+			}
+		}
+
 		return {
 			rect: precomposeRect,
 			drawRect: precomposeRect,
