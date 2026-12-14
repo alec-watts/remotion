@@ -5,7 +5,11 @@ import '../symbol-dispose';
 import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
-import {preserve3dAxisAligned, preserve3dRotated} from './fixtures/preserve-3d';
+import {
+	preserve3dAxisAligned,
+	preserve3dRotated,
+	wideFlatPlane,
+} from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testImage} from './utils';
 
@@ -46,6 +50,7 @@ test(
 			largePreserve3DContext,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
+			wideFlatPlane,
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,
