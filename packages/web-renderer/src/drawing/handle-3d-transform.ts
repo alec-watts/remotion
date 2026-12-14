@@ -17,9 +17,9 @@ export const getPrecomposeRectFor3DTransform = ({
 }) => {
 	const unclampedBiggestBoundingClientRect = getBiggestBoundingClientRect(
 		element,
+		onlyRoot ? 'root' : 'subtree',
 		true,
 		true,
-		onlyRoot,
 	);
 
 	const biggestPossiblePretransformRect = getPreTransformRect(
