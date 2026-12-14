@@ -1,0 +1,71 @@
+name: Descendant filter comparison
+on:
+  push:
+    branches: [codex/filter-boundary-probe-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          google-chrome --version
+          cat > src/test/zoom-probe.test.tsx <<'TSX'
+          import React from 'react';
+          import {test} from 'vitest';
+          import {server} from 'vitest/browser';
+          import {captureNativeReference,compareNativePixels} from './native-reference';
+          import {renderStillOnWeb} from '../render-still-on-web';
+          import '../symbol-dispose';
+          for(const zoom of [0,1,2,3]){
+          for(const mode of ['filter','plane','both','control']){
+          test(mode+'-'+zoom,async()=>{
+          const composition={id:'Shadow',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
+          <div style={{position:'absolute',inset:0,background:'white'}}>
+          <div style={{position:'absolute',left:zoom===1?-80:40,top:80,width:64,height:64,transform:mode==='plane'||mode==='both'?'translateZ(1px)':undefined,filter:mode==='filter'||mode==='both'?'brightness(1)':undefined,overflow:zoom===3?'hidden':undefined}}>
+          <div style={{position:'absolute',inset:0,background:'navy',filter:'drop-shadow(128px 0 '+(zoom===2?'6':'0')+'px red)'}}/>
+          </div></div>)};
+          const ref=await captureNativeReference(composition,0,{omitBackground:false});
+          const actual=await (await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false})).blob({format:'png'});
+          const diff=await compareNativePixels(ref,actual);
+          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
+          for(const [name,blob] of Object.entries({ref,actual})){
+          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
+          await server.commands.writeFile('results/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
+          }
+          });
+          }}
+          TSX
+          for arm in baseline candidate repeat; do
+            if [ "$arm" = candidate ]; then
+              sed -i 's/getBiggestBoundingClientRect(element)/getBiggestBoundingClientRect(element, true, true)/' src/drawing/{handle-filter,handle-3d-transform}.ts
+              git diff
+            else
+              git restore src/drawing
+            fi
+            bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --reporter=verbose | tee "$arm.log"
+            mv results "$arm"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: projected
+          path: |
+            packages/web-renderer/baseline*
+            packages/web-renderer/candidate*
+            packages/web-renderer/repeat*
+
