@@ -1,0 +1,31 @@
+name: Compare startup state synchronization
+on:
+  push:
+    branches: [codex/audio-pending-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/media --concurrency=3
+      - working-directory: packages/media
+        run: |
+          bunx playwright install chromium
+          for ref in ce538018a8 HEAD; do
+            echo "SOURCE $ref"
+            git restore --source=$ref src/audio/audio-for-preview.tsx
+            bunx vitest --run src/test/pending-audio.test.tsx --reporter=verbose || test "$ref" != HEAD
+          done
