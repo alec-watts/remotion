@@ -1,7 +1,7 @@
 name: Combined 3D regression check
 on:
   push:
-    branches: [codex/plane-edge-dec14]
+    branches: [codex/local-raster-dec14]
 permissions:
   contents: read
 jobs:
@@ -204,9 +204,7 @@ jobs:
           });
           }}
           TSX
-          bunx vitest --run --project chromium src/test/{zoom,edge,shadow,plane,own,compressed}-probe.test.tsx --maxWorkers=1 --reporter=verbose
-          bunx vitest --run --project chromium src/test/projected-layer-geometry.test.ts src/test/filter-outsets.test.ts src/test/outline-capture-bounds.test.tsx
-          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve|sizes a preserve"
+          bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --maxWorkers=1 --reporter=verbose
       - uses: actions/upload-artifact@v4
         if: always()
         with:

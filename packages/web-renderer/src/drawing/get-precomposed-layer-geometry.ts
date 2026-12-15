@@ -66,6 +66,30 @@ export const getPrecomposedLayerGeometry = ({
 			const density = scale * zoom;
 			const offsetX = scale * (totalMatrix.e / totalMatrix.m44 - parentRect.x);
 			const offsetY = scale * (totalMatrix.f / totalMatrix.m44 - parentRect.y);
+			if (
+				!Number.isInteger(zoom) &&
+				(!Number.isInteger(dimensions.width * density) ||
+					!Number.isInteger(dimensions.height * density)) &&
+				Math.max(width, height) * density < 4090
+			) {
+				const x = Math.floor(left * density) - 1;
+				const y = Math.floor(top * density) - 1;
+				const w = Math.ceil(right * density) + 1 - x;
+				const h = Math.ceil(bottom * density) + 1 - y;
+				const aligned = new DOMRect(
+					x / density,
+					y / density,
+					w / density,
+					h / density,
+				);
+				return {
+					rect: aligned,
+					drawRect: aligned,
+					scale: density,
+					pixelWidth: w,
+					pixelHeight: h,
+				};
+			}
 			const x = Math.floor(left * density + offsetX);
 			const y = Math.floor(top * density + offsetY);
 			const w = Math.ceil(right * density + offsetX) - x;
