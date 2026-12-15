@@ -426,6 +426,44 @@ export const processNode = async ({
 		const parentOffsetScale = is3DPrecomposition ? scale : 1;
 
 		const drawPrecomposedCanvas = () => {
+			if (fullLayer.projectedRect && totalMatrix.m44 === 1) {
+				const key = String(Reflect.get(globalThis, 'probe'));
+				const x = destinationRect.left - parentRect.x * scale;
+				const y = destinationRect.top - parentRect.y * scale;
+				context.save();
+				if (key === 'source') {
+					Reflect.set(globalThis, 'layer', {canvas: drawable, x, y});
+				}
+				if (key === 'pattern' || key === 'repeat') {
+					const pattern = context.createPattern(
+						drawable,
+						key === 'repeat' ? 'repeat' : 'no-repeat',
+					)!;
+					pattern.setTransform(new DOMMatrix().translate(x, y));
+					context.fillStyle = pattern;
+					context.fillRect(0, 0, context.canvas.width, context.canvas.height);
+				} else {
+					context.imageSmoothingQuality =
+						key === 'medium' ? 'medium' : key === 'high' ? 'high' : 'low';
+					if (key === 'filter') context.filter = 'brightness(1)';
+					if (key === 'subrect')
+						context.drawImage(
+							drawable,
+							1,
+							1,
+							drawable.width - 2,
+							drawable.height - 2,
+							x + 1,
+							y + 1,
+							drawable.width - 2,
+							drawable.height - 2,
+						);
+					else context.drawImage(drawable, x, y);
+				}
+				context.restore();
+				return;
+			}
+
 			context.drawImage(
 				drawable,
 				0,

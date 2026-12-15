@@ -72,7 +72,6 @@ export const getPrecomposedLayerGeometry = ({
 			const planeX = offsetX + dimensions.left * density;
 			const planeY = offsetY + dimensions.top * density;
 			if (
-				totalMatrix.m44 !== 1 &&
 				(!Number.isInteger(dimensions.width * density) ||
 					!Number.isInteger(dimensions.height * density)) &&
 				planeX <= -1 &&
