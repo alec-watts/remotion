@@ -52,6 +52,14 @@ export const getPrecomposedLayerGeometry = ({
 			totalMatrix.a > totalMatrix.m44
 		) {
 			const projectedZoom = totalMatrix.a / totalMatrix.m44;
+			console.log(
+				'PRECISION',
+				totalMatrix.m44,
+				totalMatrix.m34,
+				totalMatrix.m43,
+				Math.fround(1 / Math.fround(totalMatrix.m44)),
+				projectedZoom,
+			);
 			// CSS matrix serialization can move a projected edge by a fraction
 			// of a pixel. Only recover the grid within 1/1000 of a device pixel
 			// on the longer axis and still require both dimensions to align.
