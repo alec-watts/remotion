@@ -310,6 +310,15 @@ export const calculateTransforms = ({
 				: snapshotTransformStyle(computedStyle, parent);
 
 		if (computedStyle !== null) {
+			// Measurement restores serialized inline CSS. Retain the original
+			// Typed OM matrix when revisiting the same plane for paint.
+			if (
+				cachedTransformStyle?.matrix &&
+				cachedTransformStyle.transform === transformStyle.transform
+			) {
+				transformStyle.matrix = cachedTransformStyle.matrix;
+			}
+
 			transformStyleCache.set(parent, transformStyle);
 		}
 

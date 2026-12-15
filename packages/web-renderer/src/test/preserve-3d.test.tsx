@@ -6,6 +6,7 @@ import {independentPlane} from './fixtures/independent-plane';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {
+	perspectiveEdges,
 	preserve3dAxisAligned,
 	preserve3dRotated,
 	viewportZooms,
@@ -53,6 +54,7 @@ test(
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 			wideFlatPlane,
+			...perspectiveEdges,
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,

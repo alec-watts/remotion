@@ -1,7 +1,7 @@
 name: Combined 3D regression check
 on:
   push:
-    branches: [codex/combined-scale-dec14]
+    branches: [codex/combined-backing-dec14]
 permissions:
   contents: read
 jobs:

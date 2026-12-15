@@ -108,6 +108,49 @@ export const viewportZooms = [1.1, 1.2, 1.3, 1.6].flatMap((zoom) =>
 	})),
 );
 
+// These planes have the same projected layout rect. Their backing
+// textures can differ by one pixel after rounding the perspective term.
+export const perspectiveEdges = [
+	{depth: 480, kind: 'painted'},
+	{depth: 500, kind: 'painted'},
+	{depth: 500, kind: 'hidden'},
+	{depth: 500, kind: 'transparent'},
+	{depth: 500, kind: 'covered'},
+].map(({depth, kind}) => ({
+	id: `perspective-edge-${depth}-${kind}`,
+	width: 320,
+	height: 240,
+	durationInFrames: 1,
+	fps: 30,
+	component: () => (
+		<div style={{...preserve3d, perspective: depth, backgroundColor: 'white'}}>
+			<div
+				style={{
+					position: 'absolute',
+					left: 96,
+					top: 72,
+					width: 128,
+					height: 96,
+					backgroundColor: 'navy',
+					transform: `translateZ(${depth / 3}px)`,
+				}}
+			>
+				<div
+					style={{
+						position: 'absolute',
+						right: 0,
+						bottom: 0,
+						width: kind === 'covered' ? 128 : 24,
+						height: kind === 'covered' ? 96 : 24,
+						visibility: kind === 'hidden' ? 'hidden' : 'visible',
+						backgroundColor: kind === 'transparent' ? 'transparent' : 'red',
+					}}
+				/>
+			</div>
+		</div>
+	),
+}));
+
 const axisAlignedScenes: Record<string, React.ReactNode> = {
 	'fractional zoom keeps stripe edges sharp': (
 		<div style={preserve3d}>{stripedPlane('translateZ(1px) scale(1.25)')}</div>
