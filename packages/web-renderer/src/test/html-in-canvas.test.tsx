@@ -226,6 +226,21 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 					try {
 						const expected = native.getBoundingClientRect();
 						const box = visibleCanvas().parentElement!.getBoundingClientRect();
+						if (kind.startsWith('block')) {
+							const wrapper = visibleCanvas().parentElement!;
+							const parent = wrapper.parentElement!;
+							console.log(
+								'MEASURE',
+								kind,
+								expected.width,
+								box.width,
+								getComputedStyle(wrapper).display,
+								wrapper.style.width,
+								getComputedStyle(parent).display,
+								parent.getBoundingClientRect().width,
+								wrapper.style.position,
+							);
+						}
 						expect([box.width, box.height]).toEqual([
 							expected.width,
 							expected.height,
