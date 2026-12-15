@@ -1,4 +1,5 @@
 import {test} from 'vitest';
+import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {captureNativeReference} from './native-reference';
 for (const kind of [
@@ -74,6 +75,32 @@ for (const kind of [
 		const native = new OffscreenCanvas(160, 160).getContext('2d')!;
 		native.drawImage(await createImageBitmap(ref), 0, 0);
 		const r = native.getImageData(0, 0, 160, 160).data;
+		const blob = await (
+			await renderStillOnWeb({
+				composition,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		native.drawImage(await createImageBitmap(blob), 0, 0);
+		const before = native.getImageData(0, 0, 160, 160).data;
+		for (const [tag, data] of [
+			['REF', r],
+			['BASE', before],
+		] as const)
+			console.log(
+				'VALUES',
+				kind,
+				tag,
+				Array.from({length: 100}, (_, i) => {
+					const offset = 4 * (16 * (i % 10) + 160 * 16 * Math.floor(i / 10));
+					return Array.from(data.slice(offset, offset + 3))
+						.map((x) => x.toString(16).padStart(2, '0'))
+						.join('');
+				}).join('.'),
+			);
 		let results = [];
 		for (const mode of [
 			'global',
