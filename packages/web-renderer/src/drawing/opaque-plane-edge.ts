@@ -65,9 +65,20 @@ export const fillOpaquePlaneEdge = ({
 		return;
 	const width = dimensions.width * layerScale;
 	const height = dimensions.height * layerScale;
-	const left = (dimensions.left - layerRect.left) * layerScale;
-	const top = (dimensions.top - layerRect.top) * layerScale;
-	if (![width, height, left, top].every(Number.isInteger)) return;
+	const left = Math.round((dimensions.left - layerRect.left) * layerScale);
+	const top = Math.round((dimensions.top - layerRect.top) * layerScale);
+	if (!Number.isInteger(width) || !Number.isInteger(height)) return;
+	console.log(
+		'TRACE',
+		left,
+		top,
+		width,
+		height,
+		computedStyle.backgroundClip,
+		computedStyle.borderRadius,
+		computedStyle.clipPath,
+		hasPartialPaint(element, dimensions),
+	);
 	// The compositor rounds layer allocations out at float precision, even
 	// when the CSS layout rect rounds to an exact integer. Only the opaque
 	// backing fills this extra texel. Stretching the content moves every edge.

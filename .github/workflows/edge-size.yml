@@ -32,8 +32,8 @@ jobs:
           import {captureNativeReference,compareNativePixels} from './native-reference';
           import {renderStillOnWeb} from '../render-still-on-web';
           import '../symbol-dispose';
-          for(const variant of ['solid','hidden','empty','same','one','two','radius','clip','overflow','opacity','border','alpha','clear','full','outside','original']){for(const zoom of (variant==='original'?[1.5]:[1.5])){
-          for(const depth of (variant==='original'?[480,500]:[480,500])){const mode='perspective';
+          for(const variant of ['solid','hidden','empty','same','one','two','radius','clip','overflow','opacity','border','alpha','clear','full','outside','original']){for(const zoom of (variant==='original'?[1.125,1.25,1.375,1.5,1.625,1.75,1.875,2]:[1.5])){
+          for(const depth of (variant==='original'?[384,420,450,480,500,504,512,537,600,670,840,1000]:[480,500])){const mode='perspective';
           test(variant+depth+'-'+zoom,async()=>{
           const composition={id:'Zoom',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
           <div style={{position:'absolute',inset:0,background:'white',perspective:mode==='perspective'?depth:undefined,transformStyle:'preserve-3d'}}>
