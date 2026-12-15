@@ -72,15 +72,15 @@ export const getPrecomposedLayerGeometry = ({
 					!Number.isInteger(dimensions.height * density)) &&
 				Math.max(width, height) * density < 4090
 			) {
-				const x = Math.floor(left * density) - 1;
-				const y = Math.floor(top * density) - 1;
-				const w = Math.ceil(right * density) + 1 - x;
-				const h = Math.ceil(bottom * density) + 1 - y;
+				const x = left * density - 1;
+				const y = top * density - 1;
+				const w = Math.ceil(width * density) + 2;
+				const h = Math.ceil(height * density) + 2;
 				const aligned = new DOMRect(
 					x / density,
 					y / density,
-					w / density,
-					h / density,
+					(w - 1e-9) / density,
+					(h - 1e-9) / density,
 				);
 				return {
 					rect: aligned,

@@ -206,7 +206,7 @@ jobs:
           TSX
           for renderer in canvas webgl; do
             echo "MODE $renderer"
-            if [ "$renderer" = webgl ]; then git restore --source=HEAD~1 src/drawing/transform-in-3d.ts; fi
+            if [ "$renderer" = webgl ]; then git restore --source=06f7d64896 src/drawing/transform-in-3d.ts; fi
             bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --maxWorkers=1 --reporter=verbose
             mv results/zoom results/$renderer
           done
