@@ -26,6 +26,7 @@ export const compareNativePngs = (
 		);
 	}
 
+	const pixels = new Map<string, number>();
 	let mismatchedPixels = 0;
 	let maxChannelDelta = 0;
 	let diff: PNG | null = null;
@@ -41,6 +42,15 @@ export const compareNativePngs = (
 
 		if (differs) {
 			mismatchedPixels++;
+			const x = (offset / 4) % expected.width;
+			const y = Math.floor(offset / 4 / expected.width);
+			const key = [
+				Math.floor(x / 96),
+				expected.data.slice(offset, offset + 4).toString('hex'),
+				received.data.slice(offset, offset + 4).toString('hex'),
+			].join('/');
+			if (!pixels.has(key) && pixels.size < 10) console.log('POINT', x, y, key);
+			pixels.set(key, (pixels.get(key) ?? 0) + 1);
 			if (createDiff) {
 				diff ??= new PNG({width: expected.width, height: expected.height});
 				diff.data.set([255, 0, 255, 255], offset);
@@ -48,6 +58,12 @@ export const compareNativePngs = (
 		}
 	}
 
+	console.log(
+		'MEASURE',
+		expected.width,
+		mismatchedPixels,
+		JSON.stringify(Array.from(pixels).slice(0, 10)),
+	);
 	let encodedDiff: string | null = null;
 	if (createDiff) {
 		if (diff) encodedDiff = PNG.sync.write(diff).toString('base64');
