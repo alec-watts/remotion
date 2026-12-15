@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: ubuntu-24.04
+    runs-on: macos-latest
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
@@ -24,7 +24,7 @@ jobs:
       - working-directory: packages/web-renderer
         run: |
           set -eo pipefail
-          google-chrome --version
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
           cat > src/test/edge-probe.test.tsx <<'TSX'
           import React from 'react';
           import {test} from 'vitest';
