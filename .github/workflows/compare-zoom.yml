@@ -1,0 +1,67 @@
+name: Compare full viewport scale with the prior PR
+on:
+  push:
+    branches: [codex/verify-scale-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          set -eo pipefail
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
+          cat > src/test/zoom-probe.test.tsx <<'TSX'
+          import React from 'react';
+          import {test} from 'vitest';
+          import {server} from 'vitest/browser';
+          import {captureNativeReference,compareNativePixels} from './native-reference';
+          import {renderStillOnWeb} from '../render-still-on-web';
+          import '../symbol-dispose';
+          for(const zoom of [1,1.1,1.125,1.2,1.25,1.3,1.375,1.5,1.6,1.75,2]){
+          for(const mode of ['perspective','scale']){
+          test(mode+'-'+zoom,async()=>{
+          const composition={id:'Zoom',width:128,height:96,durationInFrames:1,fps:30,component:()=>(
+          <div style={{position:'absolute',inset:0,background:'white',perspective:mode==='perspective'?500:undefined,transformStyle:'preserve-3d'}}>
+          <div style={{position:'absolute',left:0,top:0,width:128,height:96,background:'navy',transform:mode==='perspective'?'translateZ('+(500-500/zoom)+'px)':'translateZ(1px) scale('+zoom+')',filter:mode==='filter'?'drop-shadow(120px 0 0 red)':undefined}}>
+          {Array.from({length:8},(_,i)=><div key={i} style={{position:'absolute',left:i*16,top:8,width:8,height:80,filter:mode==='blur'?'blur(8px)':undefined,background:'cyan'}}/>)}
+          </div></div>)};
+          const ref=await captureNativeReference(composition,0,{omitBackground:false});
+          const actual=await (await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false})).blob({format:'png'});
+          const diff=await compareNativePixels(ref,actual);
+          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
+          for(const [name,blob] of Object.entries({ref,actual})){
+          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
+          await server.commands.writeFile('results/zoom/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
+          }
+          });
+          }}
+          TSX
+          for renderer in dbd7a08867 HEAD; do
+            echo "MODE $renderer"
+            git restore --source=$renderer src/drawing/process-node.ts src/drawing/get-precomposed-layer-geometry.ts
+            bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --maxWorkers=1 --reporter=verbose
+            mv results/zoom results/$renderer
+          done
+          bunx vitest --run --project chromium src/test/projected-layer-geometry.test.ts src/test/filter-outsets.test.ts src/test/many-layers.test.tsx src/test/huge-image-transform.test.tsx src/test/three-d-transform-out-of-bounds.test.tsx src/test/overflow-hidden.test.tsx --maxWorkers=1
+          bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: combined
+          path: packages/web-renderer/results
+
