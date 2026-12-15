@@ -304,7 +304,7 @@ export const calculateTransforms = ({
 			? getComputedStyle(parent)
 			: null;
 		const transformStyle =
-			computedStyle === null
+			cachedTransformStyle || computedStyle === null
 				? cachedTransformStyle!
 				: snapshotTransformStyle(computedStyle, parent);
 

@@ -301,6 +301,29 @@ export const processNode = async ({
 			await waitForPageResponsiveness();
 		}
 
+		if (
+			is3DPrecomposition &&
+			totalMatrix.m44 > 0 &&
+			totalMatrix.m44 !== 1 &&
+			totalMatrix.m14 === 0 &&
+			totalMatrix.m24 === 0 &&
+			element.childElementCount > 0 &&
+			computedStyle.backgroundColor.startsWith('rgb(')
+		) {
+			const rasterZoom = Math.fround(
+				totalMatrix.a / Math.fround(totalMatrix.m44),
+			);
+			const w = Math.ceil(Math.fround(dimensions.width * rasterZoom * scale));
+			const h = Math.ceil(Math.fround(dimensions.height * rasterZoom * scale));
+			const x = Math.round((dimensions.x - layerRect.x) * layerScale);
+			const y = Math.round((dimensions.y - layerRect.y) * layerScale);
+			tempContext.save();
+			tempContext.resetTransform();
+			tempContext.globalCompositeOperation = 'destination-over';
+			tempContext.fillStyle = computedStyle.backgroundColor;
+			tempContext.fillRect(x, y, w, h);
+			tempContext.restore();
+		}
 		let drawable: OffscreenCanvas | null = tempContext.canvas;
 
 		const rectAfterTransforms = roundToExpandRect(

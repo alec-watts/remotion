@@ -1,7 +1,7 @@
 name: Measure projected edge coverage and raster rounding
 on:
   push:
-    branches: [codex/edge-size-dec14]
+    branches: [codex/edge-precision-dec14]
 permissions:
   contents: read
 jobs:
