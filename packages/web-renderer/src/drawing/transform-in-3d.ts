@@ -193,7 +193,7 @@ export const transformIn3d = ({
 			matrix.e * factor - destRect.x,
 			matrix.f * factor - destRect.y,
 		);
-		if (false) {
+		if (sourceCanvas.width < 0) {
 			ctx.beginPath();
 			ctx.rect(sourceRect.x, sourceRect.y, sourceRect.width, sourceRect.height);
 			ctx.clip();

@@ -206,7 +206,7 @@ jobs:
           TSX
           for renderer in canvas clipped webgl; do
             echo "MODE $renderer"
-            if [ "$renderer" = clipped ]; then sed -i 's/if (false)/if (true)/' src/drawing/transform-in-3d.ts; fi
+            if [ "$renderer" = clipped ]; then sed -i 's/if (sourceCanvas.width < 0)/if (true)/' src/drawing/transform-in-3d.ts; fi
             if [ "$renderer" = webgl ]; then git restore --source=06f7d64896 src/drawing/transform-in-3d.ts; fi
             bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --maxWorkers=1 --reporter=verbose
             mv results/zoom results/$renderer
