@@ -1,7 +1,7 @@
 name: Combined 3D regression check
 on:
   push:
-    branches: [codex/local-raster-dec14]
+    branches: [codex/full-viewport-dec14]
 permissions:
   contents: read
 jobs:
@@ -25,79 +25,6 @@ jobs:
         run: |
           set -eo pipefail
           google-chrome --version
-          cat > src/test/compressed-probe.test.tsx <<'TSX'
-          import React from 'react';
-          import {test} from 'vitest';
-          import {server} from 'vitest/browser';
-          import {captureNativeReference,compareNativePixels} from './native-reference';
-          import {renderStillOnWeb} from '../render-still-on-web';
-          import '../symbol-dispose';
-          const phase="compressed";
-          for(const zoom of [2048,4096,10240,17920]){
-          for(const mode of ['preserve-3d','flat']){
-          test(mode+'-'+zoom,async()=>{
-          const composition={id:'Own',width:320,height:120,durationInFrames:1,fps:30,component:()=>(
-          <div style={{position:'absolute',inset:0,background:'white',transformStyle:'preserve-3d'}}>
-          <div style={{position:'absolute',left:20,top:20,width:1536,height:600,transformStyle:mode,transformOrigin:'0 0',transform:'translateZ(1px) scale3d(0.0078125, 0.125, 1)',background:'navy'}}>
-          <div style={{position:'absolute',left:zoom,top:0,width:640,height:400,transform:'translateZ(1px)',background:'cyan'}}/>
-          </div></div>)};
-          const ref=await captureNativeReference(composition,0,{omitBackground:false});
-          const still=await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false});console.log("COST",mode,zoom,still.internalState.getDrawn3dPixels());const actual=await still.blob({format:'png'});
-          const diff=await compareNativePixels(ref,actual);
-          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
-          for(const [name,blob] of Object.entries({ref,actual})){
-          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
-          await server.commands.writeFile('results/'+phase+'/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
-          }
-          });
-          }}
-          TSX
-          cat >> src/test/compressed-probe.test.tsx <<'TSX'
-          for(const variant of ['single','gap']){
-          test(variant, async()=>{
-          const composition={id:'Wide',width:180,height:64,durationInFrames:1,fps:30,component:()=>(
-          <div style={{position:'absolute',inset:0,background:'white',transformStyle:'preserve-3d'}}>
-          <div style={{position:'absolute',left:16,top:16,width:variant==='single'?18432:1536,height:32,transformOrigin:'0 0',transform:'translateZ(1px) scaleX(0.0078125)',background:'navy'}}>
-          <div style={{position:'absolute',left:variant==='single'?16384:17920,width:variant==='single'?2048:640,height:32,background:'cyan'}}/>
-          </div></div>)};
-          const ref=await captureNativeReference(composition,0,{omitBackground:false});
-          const still=await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false});
-          const actual=await still.blob({format:'png'});
-          console.log('RESULT',variant,still.internalState.getDrawn3dPixels(),(await compareNativePixels(ref,actual)).mismatchedPixels);
-          for(const [name,blob] of Object.entries({ref,actual})){
-          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
-          await server.commands.writeFile('results/'+phase+'/'+variant+'-'+name+'.png',base64,'base64');
-          }
-          });
-          }
-          TSX
-          cat > src/test/own-probe.test.tsx <<'TSX'
-          import React from 'react';
-          import {test} from 'vitest';
-          import {server} from 'vitest/browser';
-          import {captureNativeReference,compareNativePixels} from './native-reference';
-          import {renderStillOnWeb} from '../render-still-on-web';
-          import '../symbol-dispose';
-          const phase="own";
-          for(const zoom of [2048,4096,10240,17920]){
-          for(const mode of ['preserve-3d','flat']){
-          test(mode+'-'+zoom,async()=>{
-          const composition={id:'Own',width:320,height:120,durationInFrames:1,fps:30,component:()=>(
-          <div style={{position:'absolute',inset:0,background:'white',transformStyle:'preserve-3d'}}>
-          <div style={{position:'absolute',left:20,top:20,width:1600,height:600,transformStyle:mode,transformOrigin:'0 0',transform:'translateZ(1px) scale3d(0.015625, 0.125, 1)',background:'navy'}}>
-          <div style={{position:'absolute',left:zoom,top:0,width:640,height:400,transform:'translateZ(1px)',background:'cyan'}}/>
-          </div></div>)};
-          const ref=await captureNativeReference(composition,0,{omitBackground:false});
-          const still=await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false});console.log("COST",mode,zoom,still.internalState.getDrawn3dPixels());const actual=await still.blob({format:'png'});
-          const diff=await compareNativePixels(ref,actual);
-          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
-          for(const [name,blob] of Object.entries({ref,actual})){
-          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
-          await server.commands.writeFile('results/'+phase+'/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
-          }
-          });
-          }}
-          TSX
           cat > src/test/zoom-probe.test.tsx <<'TSX'
           import React from 'react';
           import {test} from 'vitest';
@@ -106,11 +33,11 @@ jobs:
           import {renderStillOnWeb} from '../render-still-on-web';
           import '../symbol-dispose';
           for(const zoom of [1,1.1,1.125,1.2,1.25,1.3,1.375,1.5,1.6,1.75,2]){
-          for(const mode of ['scale','perspective','filter','blur']){
+          for(const mode of ['perspective','scale']){
           test(mode+'-'+zoom,async()=>{
-          const composition={id:'Zoom',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
+          const composition={id:'Zoom',width:128,height:96,durationInFrames:1,fps:30,component:()=>(
           <div style={{position:'absolute',inset:0,background:'white',perspective:mode==='perspective'?500:undefined,transformStyle:'preserve-3d'}}>
-          <div style={{position:'absolute',left:96,top:72,width:128,height:96,background:'navy',transform:mode==='perspective'?'translateZ('+(500-500/zoom)+'px)':'translateZ(1px) scale('+zoom+')',filter:mode==='filter'?'drop-shadow(120px 0 0 red)':undefined}}>
+          <div style={{position:'absolute',left:0,top:0,width:128,height:96,background:'navy',transform:mode==='perspective'?'translateZ('+(500-500/zoom)+'px)':'translateZ(1px) scale('+zoom+')',filter:mode==='filter'?'drop-shadow(120px 0 0 red)':undefined}}>
           {Array.from({length:8},(_,i)=><div key={i} style={{position:'absolute',left:i*16,top:8,width:8,height:80,filter:mode==='blur'?'blur(8px)':undefined,background:'cyan'}}/>)}
           </div></div>)};
           const ref=await captureNativeReference(composition,0,{omitBackground:false});
@@ -124,89 +51,9 @@ jobs:
           });
           }}
           TSX
-          cat > src/test/edge-probe.test.tsx <<'TSX'
-          import React from 'react';
-          import {test} from 'vitest';
-          import {server} from 'vitest/browser';
-          import {captureNativeReference,compareNativePixels} from './native-reference';
-          import {renderStillOnWeb} from '../render-still-on-web';
-          import '../symbol-dispose';
-          for(const zoom of [1.25,1.5,1.75,2]){
-          for(const depth of [420,450,480,500,504,512,600,840,1000]){const mode='perspective';
-          test(mode+depth+'-'+zoom,async()=>{
-          const composition={id:'Zoom',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
-          <div style={{position:'absolute',inset:0,background:'white',perspective:mode==='perspective'?depth:undefined,transformStyle:'preserve-3d'}}>
-          <div ref={el=>{if(!el)return;const b=el.getBoundingClientRect();console.log('SIZE',depth,zoom,b.x,b.y,b.width,b.height,getComputedStyle(el).transform)}} style={{position:'absolute',left:96,top:72,width:128,height:96,background:'navy',transform:mode==='perspective'?'translateZ('+(depth-depth/zoom)+'px)':'translateZ(1px) scale('+zoom+')',filter:mode==='filter'?'drop-shadow(120px 0 0 red)':undefined}}>
-          {Array.from({length:8},(_,i)=><div key={i} style={{position:'absolute',left:i*16,top:8,width:8,height:80,filter:mode==='blur'?'blur(8px)':undefined,background:'cyan'}}/>)}
-          </div></div>)};
-          const ref=await captureNativeReference(composition,0,{omitBackground:false});
-          const actual=await (await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false})).blob({format:'png'});
-          const diff=await compareNativePixels(ref,actual);
-          console.log('EDGE',depth,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
-          for(const [name,blob] of Object.entries({ref,actual})){
-          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
-          await server.commands.writeFile('results/edge/'+depth+'-'+zoom+'-'+name+'.png',base64,'base64');
-          }
-          });
-          }}
-          TSX
-          cat > src/test/shadow-probe.test.tsx <<'TSX'
-          import React from 'react';
-          import {test} from 'vitest';
-          import {server} from 'vitest/browser';
-          import {captureNativeReference,compareNativePixels} from './native-reference';
-          import {renderStillOnWeb} from '../render-still-on-web';
-          import '../symbol-dispose';
-          for(const zoom of [0,1,2,3]){
-          for(const mode of ['filter','plane','both','control']){
-          test(mode+'-'+zoom,async()=>{
-          const composition={id:'Shadow',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
-          <div style={{position:'absolute',inset:0,background:'white'}}>
-          <div style={{position:'absolute',left:zoom===1?-80:40,top:80,width:64,height:64,transform:mode==='plane'||mode==='both'?'translateZ(1px)':undefined,filter:mode==='filter'||mode==='both'?'brightness(1)':undefined,overflow:zoom===3?'hidden':undefined}}>
-          <div style={{position:'absolute',inset:0,background:'navy',filter:'drop-shadow(128px 0 '+(zoom===2?'6':'0')+'px red)'}}/>
-          </div></div>)};
-          const ref=await captureNativeReference(composition,0,{omitBackground:false});
-          const actual=await (await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false})).blob({format:'png'});
-          const diff=await compareNativePixels(ref,actual);
-          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
-          for(const [name,blob] of Object.entries({ref,actual})){
-          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
-          await server.commands.writeFile('results/shadow/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
-          }
-          });
-          }}
-          TSX
-          cat > src/test/plane-probe.test.tsx <<'TSX'
-          import React from 'react';
-          import {test} from 'vitest';
-          import {server} from 'vitest/browser';
-          import {captureNativeReference,compareNativePixels} from './native-reference';
-          import {renderStillOnWeb} from '../render-still-on-web';
-          import '../symbol-dispose';
-          for(const zoom of [0,512,4096,18000]){
-          for(const mode of ['horizontal','vertical','nested','flat']){
-          test(mode+'-'+zoom,async()=>{
-          const vertical=mode==='vertical';
-          const composition={id:'Plane',width:320,height:240,durationInFrames:1,fps:30,component:()=>(
-          <div style={{position:'absolute',inset:0,background:'white',perspective:128,perspectiveOrigin:'0 0'}}>
-          <div style={{position:'absolute',left:vertical?0:192,top:vertical?192:0,width:vertical?640:128,height:vertical?128:480,background:'navy',transformOrigin:'0 0',transform:vertical?'rotateX(-90deg)':'rotateY(90deg)',transformStyle:mode==='flat'?'flat':'preserve-3d'}}>
-          {zoom>0?<div style={{position:'absolute',top:vertical?-zoom:0,left:vertical?0:-zoom,width:16,height:16,background:'red'}}/>:null}
-          {mode==='nested'?<div style={{position:'absolute',left:16,top:16,width:32,height:64,background:'cyan',transform:'translateZ(4px)'}}/>:null}
-          </div></div>)};
-          const ref=await captureNativeReference(composition,0,{omitBackground:false});
-          const actual=await (await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false})).blob({format:'png'});
-          const diff=await compareNativePixels(ref,actual);
-          console.log('RESULT',mode,zoom,diff.mismatchedPixels,diff.maxChannelDelta);
-          for(const [name,blob] of Object.entries({ref,actual})){
-          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
-          await server.commands.writeFile('results/plane/'+mode+'-'+zoom+'-'+name+'.png',base64,'base64');
-          }
-          });
-          }}
-          TSX
-          for renderer in canvas webgl; do
+          for renderer in canvas baseline; do
             echo "MODE $renderer"
-            if [ "$renderer" = webgl ]; then git restore --source=06f7d64896 src/drawing/transform-in-3d.ts; fi
+            if [ "$renderer" = baseline ]; then git restore --source=dd55017c41 src/drawing/transform-in-3d.ts src/drawing/get-precomposed-layer-geometry.ts; fi
             bunx vitest --run --project chromium src/test/zoom-probe.test.tsx --maxWorkers=1 --reporter=verbose
             mv results/zoom results/$renderer
           done
