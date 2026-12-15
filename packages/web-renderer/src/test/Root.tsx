@@ -189,6 +189,7 @@ import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
 import {
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	viewportZooms,
 	wideFlatPlane,
 } from './fixtures/preserve-3d';
 import {queuedFrameCapturePreview} from './fixtures/queued-frame-capture';
@@ -606,6 +607,9 @@ export const Root: React.FC = () => {
 				<Composition {...perspectiveHorizon} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...preserve3dRotated} />
+				{viewportZooms.map((scene) => (
+					<Composition key={scene.id} {...scene} />
+				))}
 				<Composition {...wideFlatPlane} />
 				<Composition {...issue7050Repro} />
 				<Composition {...issue7050Minimal} />

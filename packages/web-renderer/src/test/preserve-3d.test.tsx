@@ -8,6 +8,7 @@ import {perspectiveHorizon} from './fixtures/perspective-horizon';
 import {
 	preserve3dAxisAligned,
 	preserve3dRotated,
+	viewportZooms,
 	wideFlatPlane,
 } from './fixtures/preserve-3d';
 import {captureNativeReference, compareNativePixels} from './native-reference';
@@ -48,6 +49,7 @@ test(
 
 		for (const composition of [
 			largePreserve3DContext,
+			...viewportZooms,
 			preserve3dAxisAligned,
 			perspectiveHorizon,
 			wideFlatPlane,
