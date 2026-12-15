@@ -1,25 +1,10 @@
+import {withScaffoldVisible} from './with-scaffold-visible';
 // A single color can be composited as a solid quad. A partial opaque
 // paint over a backing color requires an actual raster layer instead.
 const hasPartialPaint = (element: HTMLElement, box: DOMRect) => {
 	let painted = false;
 	for (const child of element.children) {
 		const style = getComputedStyle(child);
-		if (child === element.firstElementChild)
-			console.log(
-				'PAINT',
-				JSON.stringify({
-					box: box.toJSON(),
-					live: element.getBoundingClientRect().toJSON(),
-					child: child.getBoundingClientRect().toJSON(),
-					visible: getComputedStyle(element).visibility,
-					display: style.display,
-					visibility: style.visibility,
-					opacity: style.opacity,
-					color: style.backgroundColor,
-					clip: style.clipPath,
-					mask: style.maskImage,
-				}),
-			);
 		if (
 			style.display === 'none' ||
 			style.visibility !== 'visible' ||
@@ -84,17 +69,6 @@ export const fillOpaquePlaneEdge = ({
 	const left = Math.round((dimensions.left - layerRect.left) * layerScale);
 	const top = Math.round((dimensions.top - layerRect.top) * layerScale);
 	if (!Number.isInteger(width) || !Number.isInteger(height)) return;
-	console.log(
-		'TRACE',
-		left,
-		top,
-		width,
-		height,
-		computedStyle.backgroundClip,
-		computedStyle.borderRadius,
-		computedStyle.clipPath,
-		hasPartialPaint(element, dimensions),
-	);
 	// The compositor rounds layer allocations out at float precision, even
 	// when the CSS layout rect rounds to an exact integer. Only the opaque
 	// backing fills this extra texel. Stretching the content moves every edge.
@@ -103,13 +77,17 @@ export const fillOpaquePlaneEdge = ({
 	const h = Math.ceil(Math.fround(dimensions.height * density));
 	if (w === width && h === height) return;
 	if (
-		computedStyle.visibility !== 'visible' ||
 		computedStyle.backgroundClip !== 'border-box' ||
 		computedStyle.backgroundImage !== 'none' ||
 		!computedStyle.backgroundColor.startsWith('rgb(') ||
 		computedStyle.borderRadius !== '0px' ||
 		computedStyle.clipPath !== 'none' ||
-		!hasPartialPaint(element, dimensions)
+		!withScaffoldVisible(
+			element,
+			() =>
+				computedStyle.visibility === 'visible' &&
+				hasPartialPaint(element, dimensions),
+		)
 	)
 		return;
 	context.save();
