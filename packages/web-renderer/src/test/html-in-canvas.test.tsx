@@ -207,7 +207,64 @@ test.for(Object.keys(previewStyles) as (keyof typeof previewStyles)[])(
 					document.body.appendChild(native);
 					try {
 						const expected = native.getBoundingClientRect();
-						const box = visibleCanvas().parentElement!.getBoundingClientRect();
+						const outer = visibleCanvas().parentElement!;
+						const baseline = outer.style.cssText;
+						const layers = Array.from(outer.querySelectorAll('canvas'));
+						const originals = layers.map((c) => c.style.cssText);
+						for (const track of [
+							'100%',
+							'minmax(0, auto)',
+							'minmax(0, 1fr)',
+							'auto',
+						]) {
+							for (const align of ['normal', 'stretch', 'percent']) {
+								outer.style.gridTemplateRows =
+									style.height === 'auto' ? track : '100%';
+								outer.style.gridTemplateColumns =
+									style.width === 'auto' ? track : '100%';
+								for (const c of layers) {
+									if (align === 'stretch') {
+										c.style.placeSelf = 'stretch';
+										c.style.minHeight = '0';
+										c.style.maxHeight = 'none';
+										c.style.minWidth = '0';
+										c.style.maxWidth = 'none';
+									}
+									if (align === 'percent') {
+										c.style.width = '100%';
+										c.style.height = '100%';
+									}
+								}
+								const box = outer.getBoundingClientRect();
+								const inset = 'padding' in style ? 32 : 0;
+								const match =
+									box.width === expected.width &&
+									box.height === expected.height &&
+									layers.every(
+										(c) =>
+											c.getBoundingClientRect().width ===
+												expected.width - inset &&
+											c.getBoundingClientRect().height ===
+												expected.height - inset,
+									);
+								if (!match)
+									console.log(
+										'DIFF',
+										track,
+										align,
+										kind,
+										box.width,
+										box.height,
+										layers[0].clientWidth,
+										layers[0].clientHeight,
+									);
+								layers.forEach((c, i) => {
+									c.style.cssText = originals[i];
+								});
+							}
+						}
+						outer.style.cssText = baseline;
+						const box = outer.getBoundingClientRect();
 						expect([box.width, box.height]).toEqual([
 							expected.width,
 							expected.height,

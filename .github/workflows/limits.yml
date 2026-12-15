@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
@@ -21,10 +21,10 @@ jobs:
           bun-version: 1.4.3
       - run: bun ci
       - run: |
-          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
-          for ref in 50d9ae39b9 HEAD; do
+          google-chrome --version
+          for ref in HEAD; do
             echo "SOURCE $ref"
             git restore --source=$ref packages/core/src/HtmlInCanvas.tsx
             bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
-            (cd packages/web-renderer && bunx vitest --run --project chromium src/test/html-in-canvas.test.tsx --reporter=verbose) || test "$ref" != HEAD
+            (cd packages/web-renderer && bunx vitest --run --project chromium src/test/html-in-canvas.test.tsx --reporter=verbose -t "preserves custom preview") || test "$ref" != HEAD
           done
