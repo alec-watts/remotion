@@ -1,0 +1,69 @@
+name: Check automatic underline positions against native Chrome
+on:
+  push:
+    branches: [codex/underline-shadow-check-dec14]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: |
+          set -eo pipefail
+          for ref in 6051c4f5b7 HEAD; do
+            git restore --source=$ref packages/web-renderer/src/drawing/text/{draw-text,text-decoration}.ts
+            bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+            cd packages/web-renderer
+            echo "SOURCE $ref"
+            mkdir -p results/$ref
+            cat >src/test/record-offset.test.tsx <<'TS'
+          import {test} from 'vitest';
+          import {server} from 'vitest/browser';
+          import {captureNativeReference,compareNativePixels} from './native-reference';
+          import {renderStillOnWeb} from '../render-still-on-web';
+          import {underlineOffsets as composition} from './fixtures/text-decoration-length';
+          import '../symbol-dispose';
+          test('save rendered underlines',async()=>{
+          const ref=await captureNativeReference(composition,0,{omitBackground:false});
+          const still=await renderStillOnWeb({composition,frame:0,licenseKey:'free-license',inputProps:{},allowHtmlInCanvas:false});
+          const actual=await still.blob({format:'png'});
+          const {diff,mismatchedPixels}=await compareNativePixels(ref,actual);
+          console.log('MISMATCH',mismatchedPixels);
+          for(const [name,blob] of Object.entries({ref,actual,diff})){
+          const base64=await new Promise<string>(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(blob);});
+          await server.commands.writeFile('results/PHASE/'+name+'.png',base64,'base64');
+          }
+          });
+          TS
+            perl -pi -e "s/PHASE/$ref/g" src/test/record-offset.test.tsx
+            bunx vitest --run --project chromium src/test/record-offset.test.tsx src/test/text-decoration-length.test.tsx --maxWorkers=1 --reporter=verbose || test "$ref" != HEAD
+            cd ../..
+          done
+      - if: runner.os == 'macOS'
+        working-directory: packages/web-renderer
+        run: |
+          bunx playwright install firefox webkit
+          for project in chromium firefox webkit; do
+            bunx vitest --run --project "$project" src/test/text-shadow.test.tsx src/test/text-shadow-scale.test.tsx --maxWorkers=1 src/test/text-decoration.test.tsx src/test/text-decoration-length.test.tsx
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: underline-${{ matrix.os }}
+          path: packages/web-renderer/results
