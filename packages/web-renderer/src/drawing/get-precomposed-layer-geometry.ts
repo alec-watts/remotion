@@ -86,8 +86,8 @@ export const getPrecomposedLayerGeometry = ({
 					rect: aligned,
 					drawRect: aligned,
 					scale: density,
-					pixelWidth: w,
-					pixelHeight: h,
+					pixelWidth: null,
+					pixelHeight: null,
 				};
 			}
 			const x = Math.floor(left * density + offsetX);

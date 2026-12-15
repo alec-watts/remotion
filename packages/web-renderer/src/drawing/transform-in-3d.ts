@@ -175,7 +175,8 @@ export const transformIn3d = ({
 		matrix.m14 === 0 &&
 		matrix.m24 === 0 &&
 		matrix.m44 > 0 &&
-		Math.max(sourceCanvas.width, sourceCanvas.height) > maxTextureSize
+		(Math.max(sourceCanvas.width, sourceCanvas.height) > maxTextureSize ||
+			(matrix.a === matrix.d && matrix.a > matrix.m44))
 	) {
 		const output = new OffscreenCanvas(destRect.width, destRect.height);
 		const ctx = output.getContext('2d');
