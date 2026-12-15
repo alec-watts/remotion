@@ -34,6 +34,7 @@ import {
 } from './handle-mask';
 import {preserves3d} from './isolation';
 import {setOpacity} from './opacity';
+import {fillOpaquePlaneEdge} from './opaque-plane-edge';
 import {roundToExpandRect} from './round-to-expand-rect';
 import {scaleRect} from './scale-rect';
 import {setTransform} from './transform';
@@ -299,6 +300,26 @@ export const processNode = async ({
 		});
 		if (waitForPageResponsiveness !== null) {
 			await waitForPageResponsiveness();
+		}
+
+		if (
+			is3DPrecomposition &&
+			!preserve3d &&
+			!needsGroup &&
+			!precompositing.needsMaskImage &&
+			!precompositing.needsFilterPrecompositing &&
+			opacity === 1
+		) {
+			fillOpaquePlaneEdge({
+				element,
+				computedStyle,
+				dimensions,
+				layerRect,
+				layerScale,
+				scale,
+				totalMatrix,
+				context: tempContext,
+			});
 		}
 
 		let drawable: OffscreenCanvas | null = tempContext.canvas;

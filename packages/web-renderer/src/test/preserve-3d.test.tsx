@@ -4,6 +4,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {largePreserve3DContext} from './fixtures/large-preserve-3d-context';
 import {
+	perspectiveEdges,
 	preserve3dAxisAligned,
 	preserve3dRotated,
 	viewportZooms,
@@ -24,6 +25,7 @@ test(
 			largePreserve3DContext,
 			preserve3dAxisAligned,
 			...viewportZooms,
+			...perspectiveEdges,
 		]) {
 			const reference = await captureNativeReference(composition, 0, {
 				omitBackground: false,

@@ -185,6 +185,7 @@ import {pixelTransformOrigin} from './fixtures/pixel-transform-origin';
 import {positionedSvg} from './fixtures/positioned-svg';
 import {pr11215SvgFontRepro} from './fixtures/pr-11215-svg-font-repro';
 import {
+	perspectiveEdges,
 	preserve3dAxisAligned,
 	preserve3dRotated,
 	viewportZooms,
@@ -602,7 +603,7 @@ export const Root: React.FC = () => {
 				<Composition {...largePreserve3DContext} />
 				<Composition {...preserve3dAxisAligned} />
 				<Composition {...preserve3dRotated} />
-				{viewportZooms.map((scene) => (
+				{[...viewportZooms, ...perspectiveEdges].map((scene) => (
 					<Composition key={scene.id} {...scene} />
 				))}
 				<Composition {...issue7050Repro} />
