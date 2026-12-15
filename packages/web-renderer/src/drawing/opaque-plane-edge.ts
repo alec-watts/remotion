@@ -4,6 +4,22 @@ const hasPartialPaint = (element: HTMLElement, box: DOMRect) => {
 	let painted = false;
 	for (const child of element.children) {
 		const style = getComputedStyle(child);
+		if (child === element.firstElementChild)
+			console.log(
+				'PAINT',
+				JSON.stringify({
+					box: box.toJSON(),
+					live: element.getBoundingClientRect().toJSON(),
+					child: child.getBoundingClientRect().toJSON(),
+					visible: getComputedStyle(element).visibility,
+					display: style.display,
+					visibility: style.visibility,
+					opacity: style.opacity,
+					color: style.backgroundColor,
+					clip: style.clipPath,
+					mask: style.maskImage,
+				}),
+			);
 		if (
 			style.display === 'none' ||
 			style.visibility !== 'visible' ||
