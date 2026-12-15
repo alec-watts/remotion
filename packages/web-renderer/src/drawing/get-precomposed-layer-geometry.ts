@@ -72,10 +72,28 @@ export const getPrecomposedLayerGeometry = ({
 					!Number.isInteger(dimensions.height * density)) &&
 				Math.max(width, height) * density < 4090
 			) {
-				const x = left * density - 1;
-				const y = top * density - 1;
-				const w = Math.ceil(width * density) + 2;
-				const h = Math.ceil(height * density) + 2;
+				const origin = dimensions as DOMRect;
+				console.log(
+					'RASTER',
+					JSON.stringify({
+						left,
+						top,
+						width,
+						height,
+						origin: origin.toJSON(),
+						density,
+						offsetX,
+						offsetY,
+					}),
+				);
+				const x =
+					origin.left * density +
+					Math.floor((left - origin.left) * density) -
+					1;
+				const y =
+					origin.top * density + Math.floor((top - origin.top) * density) - 1;
+				const w = Math.ceil(right * density - x) + 1;
+				const h = Math.ceil(bottom * density - y) + 1;
 				const aligned = new DOMRect(
 					x / density,
 					y / density,
