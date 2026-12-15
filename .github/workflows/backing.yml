@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   compare:
-    runs-on: ubuntu-24.04
+    runs-on: macos-latest
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
@@ -24,7 +24,7 @@ jobs:
       - working-directory: packages/web-renderer
         run: |
           set -eo pipefail
-          google-chrome --version
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
           cat > src/test/edge-probe.test.tsx <<'TSX'
           import React from 'react';
           import {test} from 'vitest';
@@ -58,7 +58,7 @@ jobs:
             mv results/edge results/$ref
             bunx vitest --run --project chromium src/test/preserve-3d.test.tsx -t "orders preserve" || test "$ref" != HEAD
           done
-          bunx vitest --run --project chromium src/test/projected-layer-geometry.test.ts src/test/filter-outsets.test.ts
+          bunx vitest --run --project chromium src/test/projected-layer-geometry.test.ts src/test/filter-outsets.test.ts src/test/transforms.test.tsx src/test/preserve-3d.test.tsx src/test/huge-image-transform.test.tsx src/test/overflow-hidden.test.tsx --maxWorkers=1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
