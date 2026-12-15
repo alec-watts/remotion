@@ -28,8 +28,9 @@ test.for([
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
+		console.log('FRAME', composition.id, frame);
+		expect
+			.soft((await compareNativePixels(reference, actual)).mismatchedPixels)
+			.toBe(0);
 	}
 });
