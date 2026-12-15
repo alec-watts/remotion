@@ -192,5 +192,15 @@ export const handleSvgClip = async ({
 		scale,
 	});
 	tempContext.globalCompositeOperation = 'destination-in';
+	const mode = (globalThis as any).probe;
+	if (mode === 'rasterMask' || mode === 'cpuMask') {
+		const mask = new OffscreenCanvas(image.width, image.height).getContext(
+			'2d',
+			{willReadFrequently: mode === 'cpuMask'},
+		)!;
+		mask.drawImage(image, 0, 0);
+		tempContext.drawImage(mask.canvas, 0, 0);
+		return;
+	}
 	tempContext.drawImage(image, 0, 0);
 };

@@ -264,16 +264,23 @@ export const processNode = async ({
 		) {
 			// A projected layer with nonuniform or elliptical corners is masked
 			// after projection. A uniform circular clip can paint with the plane.
+			const mode = (globalThis as any).probe;
+			const area = mode === 'parent' ? parentRect : precomposeRect;
+			if (mode === 'isolated')
+				insetPaint.children[0].style.isolation = 'isolate';
+			if (mode === 'white' || mode === 'black')
+				insetPaint.children[0].style.backgroundColor = mode;
 			const maskAfterProjection =
+				mode !== 'direct' &&
 				insetPaint.projected &&
 				!/round [0-9.]+px\)$/.test(precompositing.needsSvgClip);
 			const image = await createInsetDrawable({
 				ownerDocument: element.ownerDocument,
 				maskRect: dimensions,
 				referenceRect: dimensions,
-				precomposeRect,
-				width: Math.ceil(precomposeRect.width * scale),
-				height: Math.ceil(precomposeRect.height * scale),
+				precomposeRect: area,
+				width: Math.ceil(area.width * scale),
+				height: Math.ceil(area.height * scale),
 				scale,
 				clipPath: maskAfterProjection ? 'none' : precompositing.needsSvgClip,
 				fill: insetPaint,
@@ -284,15 +291,25 @@ export const processNode = async ({
 			context.save();
 			try {
 				if (surface) {
-					const projectionContext = surface.getContext('2d');
+					const projectionContext = surface.getContext('2d', {
+						willReadFrequently: mode === 'cpu',
+						colorType: mode === 'float' ? 'float16' : 'unorm8',
+					});
 					if (!projectionContext)
 						throw new Error('Could not create projected inset surface');
+					if (mode === 'copied')
+						projectionContext.globalCompositeOperation = 'copy';
 					projectionContext.drawImage(image, 0, 0);
+					if (mode === 'clipAlpha') {
+						projectionContext.globalCompositeOperation = 'source-in';
+						projectionContext.fillStyle = '#264ee7';
+						projectionContext.fillRect(0, 0, image.width, image.height);
+					}
 					await handleSvgClip({
 						element,
 						resource: precompositing.needsSvgClip,
 						maskRect: dimensions,
-						precomposeRect,
+						precomposeRect: area,
 						tempContext: projectionContext,
 						scale,
 					});
@@ -301,8 +318,8 @@ export const processNode = async ({
 				setTransform({ctx: context, transform: totalMatrix, parentRect, scale});
 				context.drawImage(
 					surface ?? image,
-					precomposeRect.x - parentRect.x,
-					precomposeRect.y - parentRect.y,
+					area.x - parentRect.x,
+					area.y - parentRect.y,
 					image.width / scale,
 					image.height / scale,
 				);
