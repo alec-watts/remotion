@@ -1,7 +1,7 @@
 name: Check explicit underline positions against native Chrome
 on:
   push:
-    branches: [codex/underline-check-dec14]
+    branches: [codex/underline-grid-dec14]
 permissions:
   contents: read
 jobs:
