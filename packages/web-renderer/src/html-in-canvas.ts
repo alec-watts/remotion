@@ -169,6 +169,26 @@ const waitForPaint = (
 	});
 };
 
+// A decoded, explicitly sized image can use the same layout zoom as
+// surrounding text. Responsive sources can change during layout.
+const canScaleImage = (image: HTMLImageElement, root: HTMLElement) => {
+	if (
+		!image.complete ||
+		!image.naturalWidth ||
+		image.srcset ||
+		image.currentCSSZoom !== 1
+	)
+		return false;
+	const rect = image.getBoundingClientRect();
+	return (
+		rect.left === 0 &&
+		rect.top === 0 &&
+		rect.width === root.offsetWidth &&
+		rect.height === root.offsetHeight &&
+		getComputedStyle(image).transform === 'none'
+	);
+};
+
 // Snap box edges during layout, as Chrome does when launched with a
 // device scale. Scaling the recorded paint alone blends partial pixels.
 const prepareScaledLayout = (
@@ -180,7 +200,10 @@ const prepareScaledLayout = (
 		!scale ||
 		scale === 1 ||
 		root.querySelector(
-			':not(div, span, p, b, strong, i, em, u, s, br, h1, h2, h3, h4, h5, h6)',
+			':not(img, div, span, p, b, strong, i, em, u, s, br, h1, h2, h3, h4, h5, h6)',
+		) ||
+		Array.from(root.querySelectorAll('img')).some(
+			(image) => scale < 0.5 || !canScaleImage(image, root),
 		)
 	)
 		return null;

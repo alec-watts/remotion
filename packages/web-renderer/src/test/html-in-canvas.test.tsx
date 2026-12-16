@@ -2,7 +2,7 @@ import {Player, type PlayerRef} from '@remotion/player';
 import {createRef} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
-import {HtmlInCanvas, Internals} from 'remotion';
+import {HtmlInCanvas, Img, Internals} from 'remotion';
 import {expect, test, vi} from 'vitest';
 import {createScaffold} from '../create-scaffold';
 import {prepareFittedCanvases} from '../drawing/prepare-fitted-canvases';
@@ -1823,3 +1823,94 @@ test('keeps a hard edge when enlarging pixelated content in an aligned box', (t)
 
 	expect(root.firstChild).toBe(canvas);
 });
+
+test.for([0.5, 0.625, 0.75, 0.875, 1.5])(
+	'paints captioned image at scale %s',
+	async (scale, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const source = document.createElement('canvas');
+		source.width = 640;
+		source.height = 360;
+		const ctx = source.getContext('2d')!;
+		ctx.fillStyle = '#172950';
+		ctx.fillRect(0, 0, 640, 360);
+		ctx.fillStyle = '#f4cb48';
+		for (let x = 0; x < 640; x += 16) ctx.fillRect(x, 0, 8, 360);
+		const src = source.toDataURL();
+		const scene = (factor: number) => () => {
+			const width = 320 * factor;
+			const height = 180 * factor;
+			return (
+				<div style={{width, height, background: 'black'}}>
+					<Img
+						src={src}
+						style={{display: 'block', width, height, objectFit: 'contain'}}
+					/>
+					<span
+						style={{
+							position: 'absolute',
+							left: 13 * factor,
+							top: 17 * factor,
+							width: 294 * factor,
+							fontFamily: 'Arial',
+							fontWeight: 700,
+							fontSize: 24 * factor,
+							color: 'white',
+							background: 'rgba(0,0,0,0.65)',
+						}}
+					>
+						To the moon &amp; back
+					</span>
+				</div>
+			);
+		};
+
+		const composition = {
+			id: 'captioned-image',
+			component: scene(1),
+			width: 320,
+			height: 180,
+			durationInFrames: 1,
+			fps: 30,
+		};
+		const reference = await captureNativeReference(
+			{
+				...composition,
+				component: scene(scale),
+				width: Math.round(320 * scale),
+				height: Math.round(180 * scale),
+			},
+			0,
+			{omitBackground: false},
+		);
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: false,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
