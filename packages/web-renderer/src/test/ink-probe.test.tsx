@@ -1,11 +1,11 @@
 import {AbsoluteFill,useCurrentFrame} from 'remotion';
-import {test,expect} from 'vitest';
+import {test} from 'vitest';
 import {page} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
 import {captureNativeReference,compareNativePixels} from './native-reference';
 const labels=['playing jazz','gyp (question?)','Fly high','שלום (עולם)','Hello (world)','جمعية (2026)','Typography today','abc (אבג) xyz','Hello world','jumping joy'];
-const cases=['solid','double','dashed','dotted','wavy'].flatMap(line=>labels.map(text=>({line,text})));
+const cases=(['solid','double','dashed','dotted','wavy'] as const).flatMap(line=>labels.map(text=>({line,text})));
 const Scene=()=>{
  const frame=useCurrentFrame(), {line,text}=cases[frame];
  return <AbsoluteFill style={{backgroundColor:'white',font:'32px/48px Arial',color:'#213345'}}><div dir={[3,4,5].includes(frame%10)?'rtl':'ltr'} style={{width:560,textDecorationLine:'underline',textDecorationStyle:line}}>{text}</div></AbsoluteFill>
