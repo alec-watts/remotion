@@ -1016,6 +1016,46 @@ for (const [scale, frame, url, size] of [
 		new URL('./fixtures/video-stripes-1.5-fill-322x181.png', import.meta.url),
 		{width: 322, height: 181},
 	],
+	// Whole output dimensions can still leave partial pixels at the fitted edges.
+	[
+		0.5,
+		7,
+		new URL(
+			'./fixtures/video-stripes-0.5-contain-1080x1350.png',
+			import.meta.url,
+		),
+		{width: 1080, height: 1350},
+	],
+	[
+		0.5,
+		9,
+		new URL('./fixtures/video-stripes-0.5-none-1080x1350.png', import.meta.url),
+		{width: 1080, height: 1350},
+	],
+	[
+		0.75,
+		7,
+		new URL(
+			'./fixtures/video-stripes-0.75-contain-220x272.png',
+			import.meta.url,
+		),
+		{width: 220, height: 272},
+	],
+	[
+		0.75,
+		9,
+		new URL('./fixtures/video-stripes-0.75-none-1924x120.png', import.meta.url),
+		{width: 1924, height: 120},
+	],
+	[
+		0.75,
+		9,
+		new URL(
+			'./fixtures/video-stripes-0.75-none-1080x1350.png',
+			import.meta.url,
+		),
+		{width: 1080, height: 1350},
+	],
 ] as const) {
 	test.for(frame < 2 ? [false, true] : [false])(
 		`keeps fractional video below overlays at ${scale}x on frame ${frame}${size ? ` at ${size.width}x${size.height}` : ''} with adjacent selector %s`,

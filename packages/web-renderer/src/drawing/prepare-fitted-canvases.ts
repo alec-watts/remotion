@@ -452,7 +452,10 @@ export const prepareFittedCanvases = (
 				let paintBackground: () => void = () => undefined;
 				if (backdrop) {
 					context.fillStyle = backdrop.color;
-					if (objectFit === 'contain' && backdrop.letterbox) {
+					if (
+						(objectFit === 'contain' || objectFit === 'none') &&
+						backdrop.letterbox
+					) {
 						paintBackground = () => {
 							if (pixelWidth !== w * scale)
 								context.fillRect(pixelWidth - 1, 0, 1, pixelHeight);
@@ -484,6 +487,18 @@ export const prepareFittedCanvases = (
 			}
 
 			context.imageSmoothingEnabled = style.imageRendering !== 'pixelated';
+			// An integral output size can still put a letterbox edge between
+			// device pixels. Sample in layer coordinates only for an unshifted
+			// bitmap whose backing store already matches the export scale.
+			if (
+				keepInFlow &&
+				matrix.isIdentity &&
+				scale < 1 &&
+				pixelWidth === w * scale &&
+				pixelHeight === h * scale &&
+				drawCanvasAtFractionalEdges(context, source, fit)
+			)
+				continue;
 			if (fit.destWidth && fit.destHeight)
 				context.drawImage(
 					source,

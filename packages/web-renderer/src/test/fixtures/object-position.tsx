@@ -282,6 +282,7 @@ const viewportFrames = [
 	{objectFit: 'cover', background: 'black'},
 	{objectFit: 'contain', background: 'black'},
 	{objectFit: 'fill', background: 'black'},
+	{objectFit: 'none', background: 'black'},
 ] as const;
 
 const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
