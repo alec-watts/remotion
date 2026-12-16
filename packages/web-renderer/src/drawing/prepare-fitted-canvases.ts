@@ -448,13 +448,16 @@ export const prepareFittedCanvases = (
 					width: w,
 					height: h,
 				});
+				let paintBackground: () => void = () => undefined;
 				if (backdrop) {
 					context.fillStyle = backdrop.color;
 					if (objectFit === 'contain' && backdrop.letterbox) {
-						if (pixelWidth !== w * scale)
-							context.fillRect(pixelWidth - 1, 0, 1, pixelHeight);
-						if (pixelHeight !== h * scale)
-							context.fillRect(0, pixelHeight - 1, pixelWidth, 1);
+						paintBackground = () => {
+							if (pixelWidth !== w * scale)
+								context.fillRect(pixelWidth - 1, 0, 1, pixelHeight);
+							if (pixelHeight !== h * scale)
+								context.fillRect(0, pixelHeight - 1, pixelWidth, 1);
+						};
 					} else if (
 						Number.isInteger(scale * 2) &&
 						(objectFit === 'cover' || objectFit === 'fill') &&
@@ -465,13 +468,16 @@ export const prepareFittedCanvases = (
 					) {
 						// At half-pixel scales, sample and blend in one draw. Rounding the
 						// interpolated bitmap to RGBA8 before compositing can change a channel.
-						context.fillRect(0, 0, w * scale, h * scale);
+						paintBackground = () =>
+							context.fillRect(0, 0, w * scale, h * scale);
 						restoreBackground = hideBackground(backdrop.stage);
 					}
 				}
 
+				paintBackground();
 				context.scale(scale, scale);
-				if (drawCanvasAtFractionalEdges(context, source, fit)) continue;
+				if (drawCanvasAtFractionalEdges(context, source, fit, paintBackground))
+					continue;
 			} else {
 				context.scale(proxy.width / w, proxy.height / h);
 			}

@@ -273,13 +273,17 @@ const viewportFrames = [
 	{objectFit: 'contain', background: '#2876af'},
 	{objectFit: 'cover', background: '#2876af'},
 	{objectFit: 'fill', background: 'rgba(40,118,175,0.5)'},
+	{objectFit: 'cover', background: 'black'},
+	{objectFit: 'contain', background: 'black'},
+	{objectFit: 'fill', background: 'black'},
 ] as const;
 
 const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 	const frame = useCurrentFrame();
 	const {objectFit, background} = viewportFrames[frame];
 	// Move the caption one pixel into the fitted bitmap between frames 2 and 3.
-	const letterbox = objectFit === 'contain';
+	const letterbox = frame === 2 || frame === 3;
+	const stripes = frame >= 6;
 	const width = 217;
 	const height = 271;
 	return (
@@ -306,6 +310,15 @@ const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 				ref={(node) => {
 					if (!node) return;
 					const c = node.getContext('2d')!;
+					if (stripes) {
+						c.fillStyle = '#18293d';
+						c.fillRect(0, 0, node.width, node.height);
+						c.fillStyle = '#f7c744';
+						for (let x = 0; x < node.width; x += 7)
+							c.fillRect(x, 0, 2, node.height);
+						return;
+					}
+
 					c.clearRect(0, 0, 1280, 720);
 					c.globalAlpha = frame ? 0.5 : 1;
 					for (const [i, color] of [
@@ -319,8 +332,8 @@ const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 					}
 				}}
 				className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
-				width={1280}
-				height={720}
+				width={stripes ? 1920 : 1280}
+				height={stripes ? 1080 : 720}
 				style={{
 					display: 'block',
 					width,

@@ -24,6 +24,7 @@ const getCanvasSpans = ({
 	// drawImage antialiases partial pixels against the background. Sample
 	// these edge pixels separately at their centers, clamped to the source.
 	const edge = (pixel: number) => ({
+		interior: false,
 		clip: pixel,
 		length: 1,
 		source: Math.max(
@@ -41,6 +42,7 @@ const getCanvasSpans = ({
 	if (from < first) spans.push(edge(from));
 	if (first < last)
 		spans.push({
+			interior: true,
 			clip: first,
 			length: last - first,
 			source: 0,
@@ -56,6 +58,7 @@ export const drawCanvasAtFractionalEdges = (
 	ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
 	canvas: HTMLCanvasElement,
 	fit: ObjectFitResult,
+	repaintBackground?: () => void,
 ) => {
 	const m = ctx.getTransform();
 	if (
@@ -105,8 +108,72 @@ export const drawCanvasAtFractionalEdges = (
 		size: fullHeight,
 		sourceSize: canvas.height,
 	});
+	// On an isolated bitmap, clipping the draw before sampling can change
+	// interpolation across the entire frame. Paint the fitted image under the
+	// original scale first, then replace the partially covered edges. Never
+	// clear existing content when painting into the shared DOM composer.
+	const innerX = columns.find((column) => column.interior);
+	const innerY = rows.find((row) => row.interior);
+	const unclipped =
+		repaintBackground &&
+		innerX &&
+		innerY &&
+		m.a > 1 &&
+		m.a % 1 === 0.5 &&
+		width % 1 === 0.5 &&
+		height % 1 === 0.5;
+	if (unclipped) {
+		ctx.drawImage(
+			canvas,
+			fit.sourceX,
+			fit.sourceY,
+			fit.sourceWidth,
+			fit.sourceHeight,
+			fit.destX,
+			fit.destY,
+			fit.destWidth,
+			fit.destHeight,
+		);
+		const resetStrip = (left: number, top: number, w: number, h: number) => {
+			if (!w || !h) return;
+			ctx.save();
+			try {
+				ctx.resetTransform();
+				ctx.clearRect(left, top, w, h);
+				const area = new Path2D();
+				area.rect(left, top, w, h);
+				ctx.clip(area);
+				repaintBackground();
+			} finally {
+				ctx.restore();
+			}
+		};
+
+		// Chrome samples the leading column of an origin-aligned bitmap
+		// at its clamped texture edge. Keep that column on the clipped path.
+		if (
+			originX === 0 &&
+			originY === 0 &&
+			innerX.clip === 0 &&
+			innerY.clip === 0 &&
+			innerX.length > 1
+		) {
+			columns.unshift({...innerX, interior: false, length: 1});
+			innerX.clip++;
+			innerX.length--;
+		}
+
+		const right = innerX.clip + innerX.length;
+		const bottom = innerY.clip + innerY.length;
+		resetStrip(0, 0, ctx.canvas.width, innerY.clip);
+		resetStrip(0, bottom, ctx.canvas.width, ctx.canvas.height - bottom);
+		resetStrip(0, innerY.clip, innerX.clip, innerY.length);
+		resetStrip(right, innerY.clip, ctx.canvas.width - right, innerY.length);
+	}
+
 	for (const column of columns) {
 		for (const row of rows) {
+			if (unclipped && column.interior && row.interior) continue;
 			const clip = new Path2D();
 			clip.rect(column.clip, row.clip, column.length, row.length);
 			ctx.save();

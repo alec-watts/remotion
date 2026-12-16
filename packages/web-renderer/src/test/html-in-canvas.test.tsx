@@ -987,6 +987,13 @@ for (const [scale, frame, url] of [
 	[1.5, 3, new URL('./fixtures/letterbox-1.5-51.png', import.meta.url)],
 	[1.5, 4, new URL('./fixtures/video-blend-1.5-cover.png', import.meta.url)],
 	[1.5, 5, new URL('./fixtures/video-blend-1.5-fill.png', import.meta.url)],
+	[1.5, 6, new URL('./fixtures/video-stripes-1.5-cover.png', import.meta.url)],
+	[
+		1.5,
+		7,
+		new URL('./fixtures/video-stripes-1.5-contain.png', import.meta.url),
+	],
+	[1.5, 8, new URL('./fixtures/video-stripes-1.5-fill.png', import.meta.url)],
 ] as const) {
 	test.for(frame < 2 ? [false, true] : [false])(
 		`keeps fractional video below overlays at ${scale}x on frame ${frame} with adjacent selector %s`,
