@@ -626,6 +626,7 @@ test('uses native HTML-in-canvas only when explicitly enabled', async () => {
 // Screenshots of this scene at the server renderer's deviceScaleFactor.
 // A CSS scale on a larger page does not reproduce viewport edge coverage.
 test.for([
+	{scale: 0.5, kind: 'clipped', url: null},
 	{
 		scale: 0.625,
 		kind: 'overlay',
@@ -667,6 +668,7 @@ test.for([
 					position: 'absolute',
 					width,
 					height,
+					clip: kind === 'clipped' ? 'rect(0px, 0px, 0px, 0px)' : undefined,
 					background:
 						kind === 'translucent' ? 'rgba(99,56,140,0.5)' : '#296bcd',
 				}}
@@ -693,7 +695,9 @@ test.for([
 			durationInFrames: 1,
 			component: Scene,
 		};
-		const reference = await (await fetch(url)).blob();
+		const reference = url
+			? await (await fetch(url)).blob()
+			: await captureNativeReference({...composition, width: 109, height: 56});
 		const call = vi.spyOn(
 			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
 				drawElementImage: () => void;
