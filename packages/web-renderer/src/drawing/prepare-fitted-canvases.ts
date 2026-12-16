@@ -65,8 +65,11 @@ const fractionalViewport = (
 	const ns = 'http://www.w3.org/2000/svg';
 	const svg = doc.createElementNS(ns, 'svg');
 	const content = doc.createElementNS(ns, 'foreignObject');
-	// Author styles for icons must not affect these temporary SVG nodes.
-	for (const node of [svg, content]) {
+	// Isolate the temporary viewport from icon styles, including rules
+	// like svg canvas that now apply to the cloned canvas.
+	// Its bitmap already includes the fit and needs only the used box size.
+	canvas.removeAttribute('style');
+	for (const node of [svg, content, canvas]) {
 		node.style.setProperty('all', 'initial', 'important');
 		node.style.setProperty('display', 'block', 'important');
 		node.style.setProperty('width', width + 'px', 'important');
@@ -298,6 +301,7 @@ export const prepareFittedCanvases = (
 				style.backgroundImage === 'none' &&
 				style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
 				style.boxShadow === 'none' &&
+				style.outlineStyle === 'none' &&
 				style.borderRadius === '0px' &&
 				!createsStackingContext(source);
 			if (fractional) {

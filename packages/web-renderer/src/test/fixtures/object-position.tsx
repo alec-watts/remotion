@@ -277,7 +277,7 @@ const VideoViewport = () => {
 		>
 			<style>
 				{
-					'.video-viewport svg {opacity:0.25 !important} .video-viewport foreignObject {visibility:hidden !important}'
+					'.video-viewport svg {opacity:0.25 !important} .video-viewport foreignObject {visibility:hidden !important} .video-viewport svg canvas {opacity:0 !important}'
 				}
 			</style>
 			<div
