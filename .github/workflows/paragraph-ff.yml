@@ -29,7 +29,7 @@ jobs:
         run: |
           bunx playwright install firefox
           bunx vitest --run --project firefox --maxWorkers=1 src/test/para-grid.test.tsx --silent=false
-          git show HEAD^^:packages/web-renderer/src/walk-over-node.ts >src/walk-over-node.ts
+          git show 6497b080f576d33baeb64e9b2908ba9a7e0c0943:packages/web-renderer/src/walk-over-node.ts >src/walk-over-node.ts
           bunx vitest --run --project firefox --maxWorkers=1 src/test/para-grid.test.tsx --silent=false
           git restore src/walk-over-node.ts
           bunx vitest --run --project firefox --maxWorkers=1 src/test/text.test.tsx -t 'should render paragraphs' -u
