@@ -49,6 +49,12 @@ const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 	}
 };
 
+const siblingPaint = (node: Element) => {
+	const {display, visibility, opacity, zIndex, position} =
+		getComputedStyle(node);
+	return [display, visibility, opacity, zIndex, position].join(' ');
+};
+
 const getGridTracks = (layout: CSSStyleDeclaration) =>
 	layout.gridTemplateColumns + ' / ' + layout.gridTemplateRows;
 
@@ -98,6 +104,7 @@ export const prepareFittedCanvases = (
 ) => {
 	const originals = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 	const viewports = new Map<HTMLCanvasElement, SVGSVGElement>();
+	const siblings = new Map<Element, string>();
 	const bounds = new Map<Element, DOMRect>();
 	const gridTracks = new Map<Element, string>();
 	const outer = element.closest('canvas');
@@ -306,6 +313,13 @@ export const prepareFittedCanvases = (
 				!createsStackingContext(source);
 			if (fractional) {
 				viewports.set(proxy, fractionalViewport(proxy, w, h, scale));
+				// Replacing a canvas can invalidate canvas + .caption without
+				// moving any boxes. Measure each sibling group only once.
+				if (source.parentElement && !siblings.has(source)) {
+					for (const child of source.parentElement.children) {
+						siblings.set(child, siblingPaint(child));
+					}
+				}
 			}
 
 			bounds.set(viewports.get(proxy) ?? proxy, source.getBoundingClientRect());
@@ -354,6 +368,11 @@ export const prepareFittedCanvases = (
 			canvas.style.setProperty('translate', '0px', 'important');
 		for (const [proxy, source] of originals)
 			source.replaceWith(viewports.get(proxy) ?? proxy);
+		for (const [child, before] of siblings) {
+			if (child.parentElement && siblingPaint(child) !== before)
+				throw new Error('Fitting a canvas changed sibling paint');
+		}
+
 		for (const [grid, tracks] of gridTracks) {
 			const layout = getComputedStyle(grid);
 			if (getGridTracks(layout) !== tracks)

@@ -266,7 +266,7 @@ export const halfPixelCanvasFit = {
 	durationInFrames: 2,
 } as const;
 
-const VideoViewport = () => {
+const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 	const frame = useCurrentFrame();
 	const width = 217;
 	const height = 271;
@@ -279,6 +279,9 @@ const VideoViewport = () => {
 				{
 					'.video-viewport svg {opacity:0.25 !important} .video-viewport foreignObject {visibility:hidden !important} .video-viewport svg canvas {opacity:0 !important}'
 				}
+				{adjacent
+					? '.video-viewport > div:last-child {visibility:hidden} .video-viewport > canvas + div {visibility:visible !important}'
+					: null}
 			</style>
 			<div
 				style={{
@@ -336,6 +339,7 @@ export const videoViewport = {
 	width: 217,
 	height: 271,
 	component: VideoViewport,
+	defaultProps: {adjacent: false},
 } as const;
 
 const LayeredCanvasGrid = () => {

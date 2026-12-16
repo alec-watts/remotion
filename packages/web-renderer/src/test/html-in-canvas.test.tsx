@@ -982,38 +982,46 @@ for (const [scale, frame, url] of [
 	[1.5, 0, new URL('./fixtures/video-viewport-1.5-0.png', import.meta.url)],
 	[1.5, 1, new URL('./fixtures/video-viewport-1.5-1.png', import.meta.url)],
 ] as const) {
-	test(`keeps fractional video below overlays at ${scale}x on frame ${frame}`, async (t) => {
-		if (!supportsNativeHtmlInCanvas()) {
-			t.skip();
-			return;
-		}
+	test.for([false, true])(
+		`keeps fractional video below overlays at ${scale}x on frame ${frame} with adjacent selector %s`,
+		async (adjacent, t) => {
+			if (!supportsNativeHtmlInCanvas()) {
+				t.skip();
+				return;
+			}
 
-		const reference = await (await fetch(url)).blob();
-		const call = vi.spyOn(
-			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
-				drawElementImage: () => void;
-			},
-			'drawElementImage',
-		);
-		t.onTestFinished(() => {
-			call.mockRestore();
-		});
-		const actual = await (
-			await renderStillOnWeb({
-				composition: videoViewport,
-				scale,
-				frame,
-				licenseKey: 'free-license',
-				inputProps: {},
-				allowHtmlInCanvas: true,
-			})
-		).blob({format: 'png'});
-		expect(call).toHaveBeenCalledOnce();
-		expect(call.mock.results[0].type).toBe('return');
-		expect(
-			(await compareNativePixels(reference, actual)).mismatchedPixels,
-		).toBe(0);
-	});
+			const reference = await (await fetch(url)).blob();
+			const call = vi.spyOn(
+				CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+					drawElementImage: () => void;
+				},
+				'drawElementImage',
+			);
+			t.onTestFinished(() => {
+				call.mockRestore();
+			});
+			const actual = await (
+				await renderStillOnWeb({
+					composition: videoViewport,
+					scale,
+					frame,
+					licenseKey: 'free-license',
+					inputProps: {adjacent},
+					allowHtmlInCanvas: true,
+				})
+			).blob({format: 'png'});
+			if (adjacent) {
+				expect(call).not.toHaveBeenCalled();
+			} else {
+				expect(call).toHaveBeenCalledOnce();
+				expect(call.mock.results[0].type).toBe('return');
+			}
+
+			expect(
+				(await compareNativePixels(reference, actual)).mismatchedPixels,
+			).toBe(0);
+		},
+	);
 }
 
 test.for(
