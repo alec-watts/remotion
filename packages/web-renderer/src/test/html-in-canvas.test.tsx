@@ -2269,3 +2269,180 @@ test('keeps a hard edge when enlarging pixelated content in an aligned box', (t)
 
 	expect(root.firstChild).toBe(canvas);
 });
+
+test.for(
+	[0.5, 0.625, 0.75, 0.875, 1, 1.5].flatMap((scale) =>
+		(['fill', 'none'] as const).map((objectFit) => ({scale, objectFit})),
+	),
+)(
+	'paints captioned video at scale $scale with $objectFit',
+	async ({scale, objectFit}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const scene = (factor: number, isReference: boolean) => () => {
+			const width = 320 * factor;
+			const height = 180 * factor;
+			return (
+				<div style={{width, height, background: 'black'}}>
+					<canvas
+						ref={(canvas) => {
+							if (!canvas) return;
+							const context = canvas.getContext('2d')!;
+							context.fillStyle = '#172950';
+							context.fillRect(0, 0, 1920, 1080);
+							context.fillStyle = '#f4cb48';
+							for (let x = 0; x < 1920; x += 7) context.fillRect(x, 0, 2, 1080);
+						}}
+						width={1920}
+						height={1080}
+						className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+						style={
+							isReference && objectFit === 'none'
+								? {
+										position: 'absolute',
+										left: -800 * factor,
+										top: Math.round(-450 * factor),
+										width: 1920 * factor,
+										height: 1080 * factor,
+										display: 'block',
+									}
+								: {display: 'block', width, height, objectFit}
+						}
+					/>
+					<span
+						style={{
+							position: 'absolute',
+							left: 13 * factor,
+							top: 17 * factor,
+							width: 294 * factor,
+							fontFamily: 'Arial',
+							fontWeight: 700,
+							fontSize: 24 * factor,
+							color: 'white',
+							background: 'rgba(0,0,0,0.65)',
+						}}
+					>
+						To the moon &amp; back
+					</span>
+				</div>
+			);
+		};
+
+		const composition = {
+			id: 'captioned-video',
+			component: scene(1, false),
+			width: 320,
+			height: 180,
+			durationInFrames: 1,
+			fps: 30,
+		};
+		const reference = await captureNativeReference(
+			{
+				...composition,
+				component: scene(scale, true),
+				width: Math.round(320 * scale),
+				height: Math.round(180 * scale),
+			},
+			0,
+			{omitBackground: false},
+		);
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: false,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for([false, true])(
+	'restores captioned video on abort with intervening edit %s',
+	async (edit, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const wrapper = document.createElement('div');
+		const element = document.createElement('div');
+		element.style.cssText =
+			'position:absolute;inset:0;width:320px;height:180px';
+		const stage = document.createElement('div');
+		const video = document.createElement('canvas');
+		video.className = Internals.OBJECTFIT_CONTAIN_CLASS_NAME;
+		video.width = 1920;
+		video.height = 1080;
+		video.style.cssText =
+			'display:block;width:320px;height:180px;object-fit:fill';
+		video.getContext('2d')!.fillRect(0, 0, 1920, 1080);
+		const caption = document.createElement('span');
+		caption.style.cssText =
+			'position:absolute;top:17px;left:13px;filter:none!important';
+		caption.textContent = 'To the moon';
+		stage.append(video, caption);
+		element.append(stage);
+		wrapper.append(element);
+		document.body.append(wrapper);
+		t.onTestFinished(() => wrapper.remove());
+		const scale = 0.625;
+		const htmlInCanvasContext = setupHtmlInCanvas({
+			wrapper,
+			div: element,
+			width: 320,
+			height: 180,
+			pixelDensity: scale,
+		})!;
+		t.onTestFinished(() =>
+			teardownHtmlInCanvas({wrapper, div: element, htmlInCanvasContext}),
+		);
+		const {layoutCanvas} = htmlInCanvasContext;
+		const {zoom} = layoutCanvas.style;
+		const controller = new AbortController();
+		const pending = drawWithHtmlInCanvas({
+			outputSize: null,
+			element,
+			htmlInCanvasContext,
+			signal: controller.signal,
+			scale,
+			scaledWidth: 200,
+			scaledHeight: 112.5,
+			transparent: true,
+			timeoutInMilliseconds: null,
+		});
+		const proxy = stage.firstChild;
+		const {filter} = caption.style;
+		if (edit) caption.style.filter = 'brightness(2)';
+		controller.abort();
+		await expect(pending).rejects.toThrow();
+		expect(proxy).not.toBe(video);
+		expect(filter).toBe('opacity(1)');
+		expect(stage.firstChild).toBe(video);
+		expect(layoutCanvas.style.zoom).toBe(zoom);
+		expect(caption.style.filter).toBe(edit ? 'brightness(2)' : 'none');
+		expect(caption.style.getPropertyPriority('filter')).toBe(
+			edit ? '' : 'important',
+		);
+	},
+);

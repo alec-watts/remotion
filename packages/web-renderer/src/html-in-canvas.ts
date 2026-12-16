@@ -1,3 +1,4 @@
+import {Internals} from 'remotion';
 import {prepareFittedCanvases} from './drawing/prepare-fitted-canvases';
 type Canvas2DWithDrawElement = CanvasRenderingContext2D & {
 	drawElementImage: (
@@ -169,6 +170,61 @@ const waitForPaint = (
 	});
 };
 
+// A simple caption on a full-stage decoded frame can share the same
+// layout scale. Keep other canvases on their existing fitting path.
+const getVideoCaption = (root: HTMLElement, scale: number) => {
+	const stage = root.firstElementChild;
+	if (
+		!stage ||
+		root.childElementCount !== 1 ||
+		stage.children.length !== 2 ||
+		scale < 0.5
+	)
+		return null;
+	const [video, caption] = stage.children;
+	if (
+		!(video instanceof HTMLCanvasElement) ||
+		!video.classList.contains(Internals.OBJECTFIT_CONTAIN_CLASS_NAME) ||
+		video.hasChildNodes() ||
+		!video.width ||
+		!video.height ||
+		!(caption instanceof HTMLElement) ||
+		caption.childElementCount ||
+		!caption.textContent ||
+		!caption.matches('span,div,p')
+	)
+		return null;
+	const text = getComputedStyle(caption);
+	const media = getComputedStyle(video);
+	if (
+		text.position !== 'absolute' ||
+		text.filter !== 'none' ||
+		text.transitionDuration !== '0s' ||
+		caption.getAnimations().length ||
+		video.getAnimations().length ||
+		media.position !== 'static' ||
+		media.display !== 'block' ||
+		!['fill', 'contain', 'cover', 'none'].includes(media.objectFit) ||
+		media.objectPosition !== '50% 50%' ||
+		media.padding !== '0px' ||
+		media.borderWidth !== '0px' ||
+		media.transform !== 'none' ||
+		video.currentCSSZoom !== 1
+	)
+		return null;
+	const rect = video.getBoundingClientRect();
+	if (
+		rect.left !== 0 ||
+		rect.top !== 0 ||
+		rect.width !== root.offsetWidth ||
+		rect.height !== root.offsetHeight ||
+		video.width <= rect.width * scale ||
+		video.height <= rect.height * scale
+	)
+		return null;
+	return caption;
+};
+
 // Snap box edges during layout, as Chrome does when launched with a
 // device scale. Scaling the recorded paint alone blends partial pixels.
 const prepareScaledLayout = (
@@ -176,12 +232,14 @@ const prepareScaledLayout = (
 	root: HTMLElement,
 	scale: number | null,
 ) => {
+	if (!scale) return null;
+	const caption = getVideoCaption(root, scale);
 	if (
-		!scale ||
-		scale === 1 ||
-		root.querySelector(
-			':not(div, span, p, b, strong, i, em, u, s, br, h1, h2, h3, h4, h5, h6)',
-		)
+		!caption &&
+		(scale === 1 ||
+			root.querySelector(
+				':not(div, span, p, b, strong, i, em, u, s, br, h1, h2, h3, h4, h5, h6)',
+			))
 	)
 		return null;
 	const {style} = canvas;
@@ -190,9 +248,28 @@ const prepareScaledLayout = (
 	// Below 50%, Chrome lays out at half size and scales the result.
 	const zoom = Math.max(0.5, scale);
 	style.setProperty('zoom', String(zoom), 'important');
+	// Rasterize the text and its translucent backdrop together before
+	// blending with the video, as the compositor does for this layer.
+	const hadStyle = caption?.hasAttribute('style');
+	const filter = caption?.style.filter ?? '';
+	const filterPriority = caption?.style.getPropertyPriority('filter') ?? '';
+	caption?.style.setProperty('filter', 'opacity(1)', 'important');
 	return {
+		caption: Boolean(caption),
 		ratio: scale / zoom,
-		[Symbol.dispose]: () => style.setProperty('zoom', previous, priority),
+		[Symbol.dispose]: () => {
+			if (
+				caption &&
+				caption.style.filter === 'opacity(1)' &&
+				caption.style.getPropertyPriority('filter') === 'important'
+			) {
+				caption.style.setProperty('filter', filter, filterPriority);
+				if (!hadStyle && !caption.style.length)
+					caption.removeAttribute('style');
+			}
+
+			style.setProperty('zoom', previous, priority);
+		},
 	};
 };
 
@@ -244,7 +321,11 @@ export const drawWithHtmlInCanvas = async ({
 	);
 	using _canvases = signal?.aborted
 		? null
-		: prepareFittedCanvases(element, scale ?? 1, legacyFit ? 'all' : 'video');
+		: prepareFittedCanvases(
+				element,
+				layout?.ratio ?? scale ?? 1,
+				layout?.caption ? 'scaled-video' : legacyFit ? 'all' : 'video',
+			);
 	await waitForPaint(
 		htmlInCanvasContext,
 		signal,

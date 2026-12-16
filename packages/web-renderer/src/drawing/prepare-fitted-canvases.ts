@@ -199,7 +199,7 @@ const fractionalViewport = (
 export const prepareFittedCanvases = (
 	element: HTMLElement,
 	scale: number,
-	mode: 'all' | 'video',
+	mode: 'all' | 'video' | 'scaled-video',
 ) => {
 	const originals = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 	const viewports = new Map<HTMLCanvasElement, SVGSVGElement>();
@@ -255,11 +255,16 @@ export const prepareFittedCanvases = (
 				Internals.OBJECTFIT_CONTAIN_CLASS_NAME,
 			);
 			// CSS zoom affects the painted size outside the transform matrix.
-			const outputScale = scale * (video ? (source.currentCSSZoom ?? 1) : 1);
+			const scaledVideo = mode === 'scaled-video';
+			const intrinsicZoom =
+				scaledVideo && objectFit === 'none' ? source.currentCSSZoom : 1;
+			const outputScale =
+				scale * (video && !scaledVideo ? (source.currentCSSZoom ?? 1) : 1);
 			if (
 				(objectFit === 'fill' && !video) ||
 				// Intrinsic-size video still shrinks when the effective scale is below 1.
-				(objectFit === 'none' && (!video || outputScale >= 1)) ||
+				(objectFit === 'none' &&
+					(!video || outputScale * intrinsicZoom >= 1)) ||
 				style.display === 'none'
 			)
 				continue;
@@ -277,8 +282,12 @@ export const prepareFittedCanvases = (
 				parseFloat(style.borderBottomWidth) +
 				parseFloat(style.paddingBottom);
 			const borderBox = style.boxSizing === 'border-box';
-			const width = parseFloat(style.width) - (borderBox ? insetX : 0);
-			const height = parseFloat(style.height) - (borderBox ? insetY : 0);
+			const width = scaledVideo
+				? box.width
+				: parseFloat(style.width) - (borderBox ? insetX : 0);
+			const height = scaledVideo
+				? box.height
+				: parseFloat(style.height) - (borderBox ? insetY : 0);
 			if (!(width > 0 && height > 0 && box.width > 0 && box.height > 0))
 				continue;
 			const left = box.left + borderX;
@@ -287,9 +296,24 @@ export const prepareFittedCanvases = (
 				objectFit,
 				objectPosition: style.objectPosition,
 				containerSize: {left, top, width, height},
-				intrinsicSize: source,
+				intrinsicSize:
+					intrinsicZoom === 1
+						? source
+						: {
+								width: source.width * intrinsicZoom,
+								height: source.height * intrinsicZoom,
+							},
 				snapOrigin: {left, top},
 			});
+			// With object-fit: none the intrinsic dimensions participate in layout.
+			// Convert only the source crop back to decoded pixels.
+			if (intrinsicZoom !== 1) {
+				fit.sourceX /= intrinsicZoom;
+				fit.sourceY /= intrinsicZoom;
+				fit.sourceWidth /= intrinsicZoom;
+				fit.sourceHeight /= intrinsicZoom;
+			}
+
 			const w = Math.round(left + width) - Math.round(left);
 			const h = Math.round(top + height) - Math.round(top);
 			if (w <= 0 || h <= 0) continue;
@@ -595,6 +619,24 @@ export const prepareFittedCanvases = (
 				before.height !== after.height
 			)
 				throw new Error('Fitting a canvas changed the capture layout');
+		}
+
+		if (mode === 'scaled-video') {
+			// Only the temporary canvas is snapped. Stretching its fitted pixels
+			// back to a fractional CSS box resamples every row of the frame.
+			for (const proxy of originals.keys()) {
+				const zoom = proxy.currentCSSZoom;
+				proxy.style.setProperty(
+					'width',
+					proxy.width / zoom + 'px',
+					'important',
+				);
+				proxy.style.setProperty(
+					'height',
+					proxy.height / zoom + 'px',
+					'important',
+				);
+			}
 		}
 
 		return {[Symbol.dispose]: restore};
