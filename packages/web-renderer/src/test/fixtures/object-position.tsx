@@ -266,6 +266,78 @@ export const halfPixelCanvasFit = {
 	durationInFrames: 2,
 } as const;
 
+const VideoViewport = () => {
+	const frame = useCurrentFrame();
+	const width = 217;
+	const height = 271;
+	return (
+		<div
+			className="video-viewport"
+			style={{width, height, background: 'black'}}
+		>
+			<style>
+				{
+					'.video-viewport svg {opacity:0.25 !important} .video-viewport foreignObject {visibility:hidden !important}'
+				}
+			</style>
+			<div
+				style={{
+					position: 'absolute',
+					top: 16,
+					left: 12,
+					width: 168,
+					height: 32,
+					backgroundColor: '#00ff00',
+				}}
+			/>
+			<canvas
+				ref={(node) => {
+					if (!node) return;
+					const c = node.getContext('2d')!;
+					c.clearRect(0, 0, 1280, 720);
+					c.globalAlpha = frame ? 0.5 : 1;
+					for (const [i, color] of [
+						'red',
+						'blue',
+						'lime',
+						'yellow',
+					].entries()) {
+						c.fillStyle = color;
+						c.fillRect((i % 2) * 640, Math.floor(i / 2) * 360, 640, 360);
+					}
+				}}
+				className={Internals.OBJECTFIT_CONTAIN_CLASS_NAME}
+				width={1280}
+				height={720}
+				style={{
+					display: 'block',
+					width,
+					height,
+					objectFit: frame ? 'fill' : 'cover',
+				}}
+			/>
+			<div
+				style={{
+					position: 'absolute',
+					left: 20,
+					top: 52,
+					width: 96,
+					height: 8,
+					backgroundColor: 'white',
+				}}
+			/>
+		</div>
+	);
+};
+
+export const videoViewport = {
+	...portraitCanvasFit,
+	id: 'video-viewport',
+	width: 217,
+	height: 271,
+	component: VideoViewport,
+} as const;
+
 const LayeredCanvasGrid = () => {
 	const offset = useCurrentFrame() ? 0 : 10;
 	return (

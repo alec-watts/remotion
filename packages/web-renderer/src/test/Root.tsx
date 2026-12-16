@@ -171,6 +171,7 @@ import {
 	objectPositionMath,
 	portraitCanvasFit,
 	reducedVideoCanvas,
+	videoViewport,
 	layeredCanvasFit,
 	halfPixelCanvasFit,
 } from './fixtures/object-position';
@@ -438,6 +439,7 @@ export const Root: React.FC = () => {
 			<Composition {...objectPositionMath} />
 			<Composition {...portraitCanvasFit} />
 			<Composition {...reducedVideoCanvas} />
+			<Composition {...videoViewport} />
 			<Composition {...layeredCanvasFit} />
 			<Composition {...halfPixelCanvasFit} />
 			<Composition {...replacedElementPixelated} />

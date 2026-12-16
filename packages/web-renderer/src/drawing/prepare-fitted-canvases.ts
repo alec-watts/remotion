@@ -4,6 +4,7 @@ import {
 	calculateTransforms,
 	type TransformStyleCache,
 } from './calculate-transforms';
+import {drawCanvasAtFractionalEdges} from './draw-fractional-canvas';
 import {createsStackingContext} from './isolation';
 
 // Object fitting and pixel snapping happen in layout coordinates. The
@@ -51,6 +52,39 @@ const getLayoutBox = (source: HTMLCanvasElement, root: HTMLElement) => {
 const getGridTracks = (layout: CSSStyleDeclaration) =>
 	layout.gridTemplateColumns + ' / ' + layout.gridTemplateRows;
 
+// Keep the rounded bitmap at exactly one sample per output pixel. Applying
+// a CSS transform to the in-flow canvas itself could paint it above a caption.
+// An inline SVG scales the inner bitmap within the same in-flow box instead.
+const fractionalViewport = (
+	canvas: HTMLCanvasElement,
+	width: number,
+	height: number,
+	scale: number,
+) => {
+	const doc = canvas.ownerDocument;
+	const ns = 'http://www.w3.org/2000/svg';
+	const svg = doc.createElementNS(ns, 'svg');
+	const content = doc.createElementNS(ns, 'foreignObject');
+	// Author styles for icons must not affect these temporary SVG nodes.
+	for (const node of [svg, content]) {
+		node.style.setProperty('all', 'initial', 'important');
+		node.style.setProperty('display', 'block', 'important');
+		node.style.setProperty('width', width + 'px', 'important');
+		node.style.setProperty('height', height + 'px', 'important');
+		node.style.setProperty('overflow', 'visible', 'important');
+	}
+
+	content.style.setProperty('transform-origin', '0 0', 'important');
+	content.style.setProperty(
+		'transform',
+		`scale(${canvas.width / (width * scale)},${canvas.height / (height * scale)})`,
+		'important',
+	);
+	content.append(canvas);
+	svg.append(content);
+	return svg;
+};
+
 // Chromium 158/159 can record the unfitted bitmap at the layer origin
 // instead of the CSS object rectangle in drawElementImage(). Fit the pixels
 // once at output resolution and give the leaf its own paint transform.
@@ -60,6 +94,7 @@ export const prepareFittedCanvases = (
 	mode: 'all' | 'video',
 ) => {
 	const originals = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+	const viewports = new Map<HTMLCanvasElement, SVGSVGElement>();
 	const bounds = new Map<Element, DOMRect>();
 	const gridTracks = new Map<Element, string>();
 	const outer = element.closest('canvas');
@@ -68,13 +103,16 @@ export const prepareFittedCanvases = (
 		for (const reset of retained.values()) reset();
 		retained.clear();
 		for (const [proxy, source] of originals) {
-			if (proxy.parentNode && !source.parentNode) proxy.replaceWith(source);
-			else proxy.remove();
+			const replacement = viewports.get(proxy) ?? proxy;
+			if (replacement.parentNode && !source.parentNode)
+				replacement.replaceWith(source);
+			else replacement.remove();
 			proxy.width = 0;
 			proxy.height = 0;
 		}
 
 		originals.clear();
+		viewports.clear();
 	};
 
 	try {
@@ -244,7 +282,29 @@ export const prepareFittedCanvases = (
 				proxy.style.setProperty('translate', '0px', 'important');
 			// A percentage-sized canvas can contribute its intrinsic width to
 			// shrink-to-fit ancestors even when its own used width stays unchanged.
-			bounds.set(proxy, source.getBoundingClientRect());
+			const fractional =
+				keepInFlow &&
+				(pixelWidth !== w * scale || pixelHeight !== h * scale) &&
+				Number.isInteger(scale * 4) &&
+				matrix.isIdentity &&
+				style.display === 'block' &&
+				width === w &&
+				height === h &&
+				!insetX &&
+				!insetY &&
+				style.imageRendering === 'auto' &&
+				style.margin === '0px' &&
+				style.visibility === 'visible' &&
+				style.backgroundImage === 'none' &&
+				style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+				style.boxShadow === 'none' &&
+				style.borderRadius === '0px' &&
+				!createsStackingContext(source);
+			if (fractional) {
+				viewports.set(proxy, fractionalViewport(proxy, w, h, scale));
+			}
+
+			bounds.set(viewports.get(proxy) ?? proxy, source.getBoundingClientRect());
 			for (
 				let ancestor: HTMLElement | null = source.parentElement;
 				ancestor && !bounds.has(ancestor);
@@ -263,7 +323,13 @@ export const prepareFittedCanvases = (
 
 			const context = proxy.getContext('2d');
 			if (!context) throw new Error('Cannot create a fitted canvas');
-			context.scale(proxy.width / w, proxy.height / h);
+			if (fractional) {
+				context.scale(scale, scale);
+				if (drawCanvasAtFractionalEdges(context, source, fit)) continue;
+			} else {
+				context.scale(proxy.width / w, proxy.height / h);
+			}
+
 			context.imageSmoothingEnabled = style.imageRendering !== 'pixelated';
 			if (fit.destWidth && fit.destHeight)
 				context.drawImage(
@@ -282,7 +348,8 @@ export const prepareFittedCanvases = (
 		// Finish all measurements before changing the live layout.
 		for (const canvas of retained.keys())
 			canvas.style.setProperty('translate', '0px', 'important');
-		for (const [proxy, source] of originals) source.replaceWith(proxy);
+		for (const [proxy, source] of originals)
+			source.replaceWith(viewports.get(proxy) ?? proxy);
 		for (const [grid, tracks] of gridTracks) {
 			const layout = getComputedStyle(grid);
 			if (getGridTracks(layout) !== tracks)
