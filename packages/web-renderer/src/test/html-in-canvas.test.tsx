@@ -985,6 +985,8 @@ for (const [scale, frame, url] of [
 	[0.5, 3, new URL('./fixtures/letterbox-0.5-51.png', import.meta.url)],
 	[1.5, 2, new URL('./fixtures/letterbox-1.5-50.png', import.meta.url)],
 	[1.5, 3, new URL('./fixtures/letterbox-1.5-51.png', import.meta.url)],
+	[1.5, 4, new URL('./fixtures/video-blend-1.5-cover.png', import.meta.url)],
+	[1.5, 5, new URL('./fixtures/video-blend-1.5-fill.png', import.meta.url)],
 ] as const) {
 	test.for(frame < 2 ? [false, true] : [false])(
 		`keeps fractional video below overlays at ${scale}x on frame ${frame} with adjacent selector %s`,
@@ -1097,6 +1099,11 @@ test.for([
 		const wrapper = document.createElement('div');
 		const element = document.createElement('div');
 		element.style.cssText = `width:${width}px;height:${height}px;position:relative`;
+		const stage = document.createElement('div');
+		stage.style.cssText =
+			'width:100%;height:100%;background:#2876af !important';
+		const stageStyle = stage.getAttribute('style');
+		element.append(stage);
 		const canvas = document.createElement('canvas');
 		canvas.width = 90;
 		canvas.height = 160;
@@ -1106,7 +1113,7 @@ test.for([
 			const overlay = document.createElement('div');
 			overlay.style.cssText =
 				'position:absolute;top:0;left:0;width:16px;height:16px;background:lime';
-			element.append(overlay);
+			stage.append(overlay);
 		}
 
 		const original = canvas.getContext('2d')!;
@@ -1114,7 +1121,7 @@ test.for([
 		original.fillRect(0, 0, 90, 160);
 		original.fillStyle = 'blue';
 		original.fillRect(0, 0, 90, 20);
-		element.appendChild(canvas);
+		stage.appendChild(canvas);
 		wrapper.appendChild(element);
 		document.body.appendChild(wrapper);
 		t.onTestFinished(() => wrapper.remove());
@@ -1140,7 +1147,8 @@ test.for([
 				timeoutInMilliseconds: null,
 			});
 		const restored = () => {
-			expect(element.lastChild).toBe(canvas);
+			expect(stage.lastChild).toBe(canvas);
+			expect(stage.getAttribute('style')).toBe(stageStyle);
 			expect(element.querySelector('svg')).toBeNull();
 			expect(canvas.getContext('2d')).toBe(original);
 			expect(Array.from(original.getImageData(4, 4, 1, 1).data)).toEqual([
@@ -1156,7 +1164,11 @@ test.for([
 			Math.ceil(width * scale),
 			Math.ceil(height * scale),
 		]);
-		if (fractional) expect(temporary.closest('foreignObject')).not.toBeNull();
+		if (fractional) {
+			expect(temporary.closest('foreignObject')).not.toBeNull();
+			expect(getComputedStyle(stage).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+		}
+
 		controller.abort(new Error('cancel capture'));
 		await expect(pending).rejects.toThrow('cancel capture');
 		expect(temporary.width).toBe(0);
@@ -1182,6 +1194,14 @@ test.for([
 		});
 		await expect(capture(null)).rejects.toThrow('draw failed');
 		restored();
+		if (fractional) {
+			const abort = new AbortController();
+			const interrupted = capture(abort.signal);
+			stage.style.setProperty('background-color', 'lime', 'important');
+			abort.abort(new Error('stage updated'));
+			await expect(interrupted).rejects.toThrow('stage updated');
+			expect(stage.style.backgroundColor).toBe('lime');
+		}
 	},
 );
 

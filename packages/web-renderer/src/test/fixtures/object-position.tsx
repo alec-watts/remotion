@@ -266,17 +266,24 @@ export const halfPixelCanvasFit = {
 	durationInFrames: 2,
 } as const;
 
+const viewportFrames = [
+	{objectFit: 'cover', background: 'black'},
+	{objectFit: 'fill', background: 'black'},
+	{objectFit: 'contain', background: '#2876af'},
+	{objectFit: 'contain', background: '#2876af'},
+	{objectFit: 'cover', background: '#2876af'},
+	{objectFit: 'fill', background: 'rgba(40,118,175,0.5)'},
+] as const;
+
 const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 	const frame = useCurrentFrame();
-	// Move the caption one pixel into the fitted bitmap on the last frame.
-	const letterbox = frame >= 2;
+	const {objectFit, background} = viewportFrames[frame];
+	// Move the caption one pixel into the fitted bitmap between frames 2 and 3.
+	const letterbox = objectFit === 'contain';
 	const width = 217;
 	const height = 271;
 	return (
-		<div
-			className="video-viewport"
-			style={{width, height, background: letterbox ? '#2876af' : 'black'}}
-		>
+		<div className="video-viewport" style={{width, height, background}}>
 			<style>
 				{
 					'.video-viewport svg {opacity:0.25 !important} .video-viewport foreignObject {visibility:hidden !important} .video-viewport svg canvas {opacity:0 !important}'
@@ -318,7 +325,7 @@ const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 					display: 'block',
 					width,
 					height,
-					objectFit: (['cover', 'fill', 'contain', 'contain'] as const)[frame],
+					objectFit,
 				}}
 			/>
 			<div
@@ -341,7 +348,7 @@ export const videoViewport = {
 	id: 'video-viewport',
 	width: 217,
 	height: 271,
-	durationInFrames: 4,
+	durationInFrames: viewportFrames.length,
 	component: VideoViewport,
 	defaultProps: {adjacent: false},
 } as const;

@@ -66,7 +66,7 @@ const getGridTracks = (layout: CSSStyleDeclaration) =>
 // the same backing layer. That fills the last device pixel of a letterbox,
 // whereas drawElementImage antialiases the stage against transparent black.
 // Restrict this to a full-stage video with simple positioned overlays.
-const letterboxBackground = (
+const getVideoBackground = (
 	root: HTMLElement,
 	source: HTMLCanvasElement,
 	fit: ObjectFitResult,
@@ -87,7 +87,10 @@ const letterboxBackground = (
 		return null;
 	const style = getComputedStyle(stage);
 	if (
-		!style.backgroundColor.startsWith('rgb(') ||
+		!/^rgba?\(/.test(style.backgroundColor) ||
+		style.backgroundColor === 'rgba(0, 0, 0, 0)' ||
+		style.transitionDuration !== '0s' ||
+		stage.getAnimations().length > 0 ||
 		style.backgroundImage !== 'none' ||
 		style.borderRadius !== '0px' ||
 		style.backgroundClip !== 'border-box' ||
@@ -125,7 +128,33 @@ const letterboxBackground = (
 			painted = true;
 	}
 
-	return painted ? style.backgroundColor : null;
+	return {
+		stage,
+		color: style.backgroundColor,
+		letterbox: painted && style.backgroundColor.startsWith('rgb('),
+	};
+};
+
+// Only remove the backdrop while drawing the fitted bitmap. Restore the
+// original shorthand when possible and preserve unrelated authored edits.
+const hideBackground = (stage: HTMLElement) => {
+	const {style} = stage;
+	const before = stage.getAttribute('style');
+	const color = style.backgroundColor;
+	const priority = style.getPropertyPriority('background-color');
+	style.setProperty('background-color', 'transparent', 'important');
+	const temporary = stage.getAttribute('style');
+	return () => {
+		if (stage.getAttribute('style') === temporary) {
+			if (before === null) stage.removeAttribute('style');
+			else stage.setAttribute('style', before);
+		} else if (
+			style.backgroundColor === 'transparent' &&
+			style.getPropertyPriority('background-color') === 'important'
+		) {
+			style.setProperty('background-color', color, priority);
+		}
+	};
 };
 
 // Keep the rounded bitmap at exactly one sample per output pixel. Applying
@@ -179,7 +208,10 @@ export const prepareFittedCanvases = (
 	const gridTracks = new Map<Element, string>();
 	const outer = element.closest('canvas');
 	const retained = new Map<HTMLCanvasElement, () => void>();
+	let restoreBackground: (() => void) | null = null;
 	const restore = () => {
+		restoreBackground?.();
+		restoreBackground = null;
 		for (const reset of retained.values()) reset();
 		retained.clear();
 		for (const [proxy, source] of originals) {
@@ -412,17 +444,29 @@ export const prepareFittedCanvases = (
 			const context = proxy.getContext('2d');
 			if (!context) throw new Error('Cannot create a fitted canvas');
 			if (fractional) {
-				if (objectFit === 'contain') {
-					const background = letterboxBackground(element, source, fit, {
-						width: w,
-						height: h,
-					});
-					if (background) {
-						context.fillStyle = background;
+				const backdrop = getVideoBackground(element, source, fit, {
+					width: w,
+					height: h,
+				});
+				if (backdrop) {
+					context.fillStyle = backdrop.color;
+					if (objectFit === 'contain' && backdrop.letterbox) {
 						if (pixelWidth !== w * scale)
 							context.fillRect(pixelWidth - 1, 0, 1, pixelHeight);
 						if (pixelHeight !== h * scale)
 							context.fillRect(0, pixelHeight - 1, pixelWidth, 1);
+					} else if (
+						Number.isInteger(scale * 2) &&
+						(objectFit === 'cover' || objectFit === 'fill') &&
+						fit.destX === 0 &&
+						fit.destY === 0 &&
+						fit.destWidth === w &&
+						fit.destHeight === h
+					) {
+						// At half-pixel scales, sample and blend in one draw. Rounding the
+						// interpolated bitmap to RGBA8 before compositing can change a channel.
+						context.fillRect(0, 0, w * scale, h * scale);
+						restoreBackground = hideBackground(backdrop.stage);
 					}
 				}
 
