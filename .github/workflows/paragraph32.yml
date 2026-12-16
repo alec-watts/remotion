@@ -1,0 +1,38 @@
+name: Check caption and background rendering against native screenshots
+on:
+  push:
+    branches: [codex/paragraph-measure-32-dec15]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install chromium webkit
+          for b in webkit chromium; do
+            bunx vitest --run --project "$b" --maxWorkers=1 src/test/control32.test.tsx --silent=false
+          done
+          git show HEAD:packages/web-renderer/test/control32-parent.txt >src/walk-over-node.ts
+          for b in webkit chromium; do
+            bunx vitest --run --project "$b" --maxWorkers=1 src/test/control32.test.tsx --silent=false
+          done
+          bunx vitest --run --project webkit --maxWorkers=1 src/test/background-clip.test.tsx
