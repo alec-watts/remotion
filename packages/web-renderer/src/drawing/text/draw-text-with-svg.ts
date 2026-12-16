@@ -1,3 +1,4 @@
+import {resolveLengthPercentage} from '../background-image-rect';
 import {getWiderRectAndExpand} from '../clamp-rect-to-parent-bounds';
 import {getEmbeddedFontStyleForSvg} from '../embed-registered-fonts-in-svg';
 import {serializeSvg, xmlControls} from '../turn-svg-into-drawable';
@@ -147,8 +148,9 @@ const getTextPadding = (style: CSSStyleDeclaration) => {
 
 	const fontSize = parseFloat(style.fontSize);
 	const length = (value: string) =>
-		Math.abs(parseFloat(value) || 0) *
-		(value.endsWith('%') ? fontSize / 100 : 1);
+		value.includes('(') || value.includes('%')
+			? Math.abs(resolveLengthPercentage({value, percentageBasis: fontSize}))
+			: Math.abs(parseFloat(value) || 0);
 	const decoration =
 		style.textDecorationLine === 'none'
 			? 0
@@ -374,6 +376,7 @@ export const drawTextWithSvg = async ({
 			if (horizontal) return false;
 			throw error;
 		}
+
 		images.set(block, {markup, fontStyleKey, image});
 	}
 
