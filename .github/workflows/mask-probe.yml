@@ -1,0 +1,32 @@
+name: Compare clipped CSS mask operations on macOS 26
+on:
+  push:
+    branches: [codex/mask-css-mac26-dec16]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install webkit
+          bunx vitest --run --project webkit --maxWorkers=1 src/test/mac-mask-probe.test.tsx src/test/mask-image-url.test.tsx -t 'compare clipped|legacy-mask-composite'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: css-mask-pixels
+          path: packages/web-renderer/mask-results
+          if-no-files-found: error
