@@ -1,0 +1,40 @@
+name: Compare underline ink on Firefox
+on:
+  push:
+    branches: [codex/underline-ff-dec15]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install firefox
+          bunx vitest --run --project firefox --maxWorkers=1 src/test/ink-grid-local.test.tsx src/test/ink-probe.test.tsx --silent=false
+          bunx vitest --run --project firefox --maxWorkers=1 src/test/text-decoration.test.tsx -u
+          git diff --stat
+          bunx vitest --run --project firefox --maxWorkers=1 src/test/text-decoration.test.tsx src/test/text-decoration-length.test.tsx
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firefox-underline
+          path: packages/web-renderer/src/test/__screenshots__/text-decoration.test.tsx/*firefox-darwin.png
+          retention-days: 3

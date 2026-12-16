@@ -166,9 +166,10 @@ const images = new WeakMap<
 	HTMLElement,
 	{markup: string; fontStyleKey: string | null; image: HTMLImageElement}
 >();
-// Canvas fillText has no vertical shaping mode. Use the browser's CSS layout
+// Canvas fillText lacks vertical shaping and glyph-aware underline gaps.
+// Use the browser's CSS layout
 // for the text alone, leaving the block background and transforms to the composer.
-export const drawVerticalText = async ({
+export const drawTextWithSvg = async ({
 	block,
 	parentRect,
 	contextToDraw,
@@ -334,9 +335,16 @@ export const drawVerticalText = async ({
 
 	carrier.appendChild(outer);
 	svg.appendChild(carrier);
+	// Horizontal text can still use fillText with a document-only FontFace.
+	// Avoid silently substituting another font in the isolated SVG.
+	let missingFont = false;
 	const fonts = withScaffoldVisible(block, () =>
-		getEmbeddedFontStyleForSvg(svg, [block]),
+		getEmbeddedFontStyleForSvg(svg, [block], () => {
+			missingFont = true;
+		}),
 	);
+	const horizontal = style.writingMode === 'horizontal-tb';
+	if (horizontal && missingFont) return false;
 	const markup = serializeSvg(svg);
 	const fontStyleKey = fonts?.cacheKey ?? null;
 	const cached = images.get(block);
@@ -348,7 +356,9 @@ export const drawVerticalText = async ({
 	) {
 		if (fonts) {
 			const sheet = doc.createElementNS(svgNamespace, 'style');
-			sheet.textContent = await fonts.css;
+			const css = await fonts.css;
+			if (horizontal && !css) return false;
+			sheet.textContent = css;
 			svg.prepend(sheet);
 		}
 
@@ -358,7 +368,12 @@ export const drawVerticalText = async ({
 		// Blob converts it to the same replacement character as native text.
 		const text = await new Blob([fonts ? serializeSvg(svg) : markup]).text();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(text);
-		await image.decode();
+		try {
+			await image.decode();
+		} catch (error) {
+			if (horizontal) return false;
+			throw error;
+		}
 		images.set(block, {markup, fontStyleKey, image});
 	}
 
