@@ -1,5 +1,9 @@
 import {Internals} from 'remotion';
-import {calculateObjectFit, parseObjectFit} from './calculate-object-fit';
+import {
+	calculateObjectFit,
+	parseObjectFit,
+	type ObjectFitResult,
+} from './calculate-object-fit';
 import {
 	calculateTransforms,
 	type TransformStyleCache,
@@ -57,6 +61,72 @@ const siblingPaint = (node: Element) => {
 
 const getGridTracks = (layout: CSSStyleDeclaration) =>
 	layout.gridTemplateColumns + ' / ' + layout.gridTemplateRows;
+
+// Chrome can rasterize an opaque stage and a non-overlapping overlay in
+// the same backing layer. That fills the last device pixel of a letterbox,
+// whereas drawElementImage antialiases the stage against transparent black.
+// Restrict this to a full-stage video with simple positioned overlays.
+const letterboxBackground = (
+	root: HTMLElement,
+	source: HTMLCanvasElement,
+	fit: ObjectFitResult,
+	{width, height}: {width: number; height: number},
+) => {
+	const stage = source.parentElement;
+	if (!stage || stage.parentElement !== root || root.childElementCount !== 1)
+		return null;
+	const box = stage.getBoundingClientRect();
+	if (
+		box.left !== 0 ||
+		box.top !== 0 ||
+		box.width !== width ||
+		box.height !== height ||
+		root.offsetWidth !== width ||
+		root.offsetHeight !== height
+	)
+		return null;
+	const style = getComputedStyle(stage);
+	if (
+		!style.backgroundColor.startsWith('rgb(') ||
+		style.backgroundImage !== 'none' ||
+		style.borderRadius !== '0px' ||
+		style.backgroundClip !== 'border-box' ||
+		style.visibility !== 'visible' ||
+		style.willChange !== 'auto' ||
+		createsStackingContext(stage)
+	)
+		return null;
+	let painted = false;
+	for (const child of stage.children) {
+		if (child === source) continue;
+		const overlay = getComputedStyle(child);
+		if (overlay.display === 'none') continue;
+		if (
+			overlay.position !== 'absolute' ||
+			overlay.zIndex !== 'auto' ||
+			overlay.visibility !== 'visible' ||
+			createsStackingContext(child)
+		)
+			return null;
+		const rect = child.getBoundingClientRect();
+		if (
+			rect.width &&
+			rect.height &&
+			rect.right > 0 &&
+			rect.bottom > 0 &&
+			rect.left < width &&
+			rect.top < height &&
+			overlay.backgroundColor.startsWith('rgb(') &&
+			(rect.bottom <= fit.destY ||
+				rect.top >= fit.destY + fit.destHeight ||
+				rect.right <= fit.destX ||
+				rect.left >= fit.destX + fit.destWidth)
+		)
+			painted = true;
+	}
+
+	return painted ? style.backgroundColor : null;
+};
 
 // Keep the rounded bitmap at exactly one sample per output pixel. Applying
 // a CSS transform to the in-flow canvas itself could paint it above a caption.
@@ -342,6 +412,20 @@ export const prepareFittedCanvases = (
 			const context = proxy.getContext('2d');
 			if (!context) throw new Error('Cannot create a fitted canvas');
 			if (fractional) {
+				if (objectFit === 'contain') {
+					const background = letterboxBackground(element, source, fit, {
+						width: w,
+						height: h,
+					});
+					if (background) {
+						context.fillStyle = background;
+						if (pixelWidth !== w * scale)
+							context.fillRect(pixelWidth - 1, 0, 1, pixelHeight);
+						if (pixelHeight !== h * scale)
+							context.fillRect(0, pixelHeight - 1, pixelWidth, 1);
+					}
+				}
+
 				context.scale(scale, scale);
 				if (drawCanvasAtFractionalEdges(context, source, fit)) continue;
 			} else {

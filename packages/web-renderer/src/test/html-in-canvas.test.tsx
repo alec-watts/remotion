@@ -981,8 +981,12 @@ for (const [scale, frame, url] of [
 	[0.5, 1, new URL('./fixtures/video-viewport-0.5-1.png', import.meta.url)],
 	[1.5, 0, new URL('./fixtures/video-viewport-1.5-0.png', import.meta.url)],
 	[1.5, 1, new URL('./fixtures/video-viewport-1.5-1.png', import.meta.url)],
+	[0.5, 2, new URL('./fixtures/letterbox-0.5-50.png', import.meta.url)],
+	[0.5, 3, new URL('./fixtures/letterbox-0.5-51.png', import.meta.url)],
+	[1.5, 2, new URL('./fixtures/letterbox-1.5-50.png', import.meta.url)],
+	[1.5, 3, new URL('./fixtures/letterbox-1.5-51.png', import.meta.url)],
 ] as const) {
-	test.for([false, true])(
+	test.for(frame < 2 ? [false, true] : [false])(
 		`keeps fractional video below overlays at ${scale}x on frame ${frame} with adjacent selector %s`,
 		async (adjacent, t) => {
 			if (!supportsNativeHtmlInCanvas()) {

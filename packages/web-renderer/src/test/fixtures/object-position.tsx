@@ -268,12 +268,14 @@ export const halfPixelCanvasFit = {
 
 const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 	const frame = useCurrentFrame();
+	// Move the caption one pixel into the fitted bitmap on the last frame.
+	const letterbox = frame >= 2;
 	const width = 217;
 	const height = 271;
 	return (
 		<div
 			className="video-viewport"
-			style={{width, height, background: 'black'}}
+			style={{width, height, background: letterbox ? '#2876af' : 'black'}}
 		>
 			<style>
 				{
@@ -286,10 +288,10 @@ const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 			<div
 				style={{
 					position: 'absolute',
-					top: 16,
+					top: letterbox ? 50 + (frame - 2) : 16,
 					left: 12,
-					width: 168,
-					height: 32,
+					width: letterbox ? 40 : 168,
+					height: letterbox ? 24 : 32,
 					backgroundColor: '#00ff00',
 				}}
 			/>
@@ -316,12 +318,13 @@ const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 					display: 'block',
 					width,
 					height,
-					objectFit: frame ? 'fill' : 'cover',
+					objectFit: (['cover', 'fill', 'contain', 'contain'] as const)[frame],
 				}}
 			/>
 			<div
 				style={{
 					position: 'absolute',
+					display: letterbox ? 'none' : 'block',
 					left: 20,
 					top: 52,
 					width: 96,
@@ -338,6 +341,7 @@ export const videoViewport = {
 	id: 'video-viewport',
 	width: 217,
 	height: 271,
+	durationInFrames: 4,
 	component: VideoViewport,
 	defaultProps: {adjacent: false},
 } as const;
