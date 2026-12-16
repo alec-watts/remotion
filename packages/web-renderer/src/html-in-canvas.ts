@@ -1,4 +1,3 @@
-import {createsStackingContext} from './drawing/isolation';
 import {prepareFittedCanvases} from './drawing/prepare-fitted-canvases';
 type Canvas2DWithDrawElement = CanvasRenderingContext2D & {
 	drawElementImage: (
@@ -170,60 +169,31 @@ const waitForPaint = (
 	});
 };
 
-// Chrome rasterizes an opaque stage with positioned content into the
-// enclosing device pixels. A single solid-color layer keeps fractional
-// coverage instead, so leave it and translucent stages alone.
-const getStageColor = (root: HTMLElement) => {
-	const stage = root.firstElementChild;
+// Snap box edges during layout, as Chrome does when launched with a
+// device scale. Scaling the recorded paint alone blends partial pixels.
+const prepareScaledLayout = (
+	canvas: HTMLCanvasElement,
+	root: HTMLElement,
+	scale: number | null,
+) => {
 	if (
-		!(stage instanceof HTMLDivElement) ||
-		stage.querySelector('canvas, video') ||
-		root.childElementCount !== 1 ||
-		!stage.childElementCount
-	)
-		return null;
-	const style = getComputedStyle(stage);
-	if (
-		!style.backgroundColor.startsWith('rgb(') ||
-		style.backgroundImage !== 'none' ||
-		style.visibility !== 'visible' ||
-		style.borderRadius !== '0px' ||
-		style.backgroundClip !== 'border-box' ||
-		style.clip !== 'auto' ||
-		createsStackingContext(stage)
-	)
-		return null;
-	const rect = stage.getBoundingClientRect();
-	if (
-		rect.left !== 0 ||
-		rect.top !== 0 ||
-		rect.width !== root.offsetWidth ||
-		rect.height !== root.offsetHeight
-	)
-		return null;
-	for (const child of stage.children) {
-		const overlay = getComputedStyle(child);
-		if (
-			!(child instanceof HTMLDivElement) ||
-			overlay.position !== 'absolute' ||
-			overlay.visibility !== 'visible' ||
-			!overlay.backgroundColor.startsWith('rgb(') ||
-			createsStackingContext(child)
+		!scale ||
+		scale === 1 ||
+		root.querySelector(
+			':not(div, span, p, b, strong, i, em, u, s, br, h1, h2, h3, h4, h5, h6)',
 		)
-			continue;
-		const box = child.getBoundingClientRect();
-		if (
-			box.width &&
-			box.height &&
-			box.left >= 0 &&
-			box.top >= 0 &&
-			box.right <= rect.right &&
-			box.bottom <= rect.bottom
-		)
-			return style.backgroundColor;
-	}
-
-	return null;
+	)
+		return null;
+	const {style} = canvas;
+	const previous = style.getPropertyValue('zoom');
+	const priority = style.getPropertyPriority('zoom');
+	// Below 50%, Chrome lays out at half size and scales the result.
+	const zoom = Math.max(0.5, scale);
+	style.setProperty('zoom', String(zoom), 'important');
+	return {
+		ratio: scale / zoom,
+		[Symbol.dispose]: () => style.setProperty('zoom', previous, priority),
+	};
 };
 
 /**
@@ -265,6 +235,9 @@ export const drawWithHtmlInCanvas = async ({
 		layoutCanvas.height = height;
 	}
 
+	using layout = signal?.aborted
+		? null
+		: prepareScaledLayout(layoutCanvas, element, scale);
 	using _canvases =
 		!signal?.aborted &&
 		/Chrom(?:e|ium)\/15[89]\./.test(
@@ -279,16 +252,20 @@ export const drawWithHtmlInCanvas = async ({
 	);
 
 	ctx.reset();
-	if (width !== scaledWidth || height !== scaledHeight) {
-		const color = getStageColor(element);
-		if (color) {
-			ctx.fillStyle = color;
-			if (width !== scaledWidth) ctx.fillRect(width - 1, 0, 1, height);
-			if (height !== scaledHeight) ctx.fillRect(0, height - 1, width, 1);
-		}
+	if (layout) {
+		// Layout is quantized to CSS subpixels. Use the recorded extent to
+		// avoid stretching the interior by the final fraction of a pixel.
+		const rect = element.getBoundingClientRect();
+		ctx.drawElementImage(
+			element,
+			0,
+			0,
+			rect.width * layout.ratio,
+			rect.height * layout.ratio,
+		);
+	} else {
+		ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);
 	}
-
-	ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);
 
 	const offscreen = new OffscreenCanvas(
 		outputSize?.width ?? width,
