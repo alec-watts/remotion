@@ -1,0 +1,29 @@
+name: Compare raster luminance on macOS and Linux
+on:
+  push:
+    branches: [codex/luma-ci-dec16]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      matrix:
+        os: [macos-26, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install --with-deps webkit chromium
+          bunx vitest --run --project webkit --project chromium --maxWorkers=1 src/test/mask-image-url-sizing.test.tsx -t 'native raster|rejects unsupported raster'
