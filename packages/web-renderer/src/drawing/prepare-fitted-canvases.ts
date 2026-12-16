@@ -204,6 +204,7 @@ export const prepareFittedCanvases = (
 	const originals = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 	const viewports = new Map<HTMLCanvasElement, SVGSVGElement>();
 	const siblings = new Map<Element, string>();
+	const flexContainers: HTMLElement[] = [];
 	const bounds = new Map<Element, DOMRect>();
 	const gridTracks = new Map<Element, string>();
 	const outer = element.closest('canvas');
@@ -253,10 +254,12 @@ export const prepareFittedCanvases = (
 			const video = source.classList.contains(
 				Internals.OBJECTFIT_CONTAIN_CLASS_NAME,
 			);
+			// CSS zoom affects the painted size outside the transform matrix.
+			const outputScale = scale * (video ? (source.currentCSSZoom ?? 1) : 1);
 			if (
 				(objectFit === 'fill' && !video) ||
-				// Intrinsic-size video still shrinks when the export scale is below 1.
-				(objectFit === 'none' && (!video || scale >= 1)) ||
+				// Intrinsic-size video still shrinks when the effective scale is below 1.
+				(objectFit === 'none' && (!video || outputScale >= 1)) ||
 				style.display === 'none'
 			)
 				continue;
@@ -295,12 +298,12 @@ export const prepareFittedCanvases = (
 			const densityX = fit.destWidth ? fit.sourceWidth / fit.destWidth : 1;
 			const densityY = fit.destHeight ? fit.sourceHeight / fit.destHeight : 1;
 			const scaleX = Math.max(
-				scale,
-				Math.min(densityX, scale * Math.hypot(matrix.a, matrix.b)),
+				outputScale,
+				Math.min(densityX, outputScale * Math.hypot(matrix.a, matrix.b)),
 			);
 			const scaleY = Math.max(
-				scale,
-				Math.min(densityY, scale * Math.hypot(matrix.c, matrix.d)),
+				outputScale,
+				Math.min(densityY, outputScale * Math.hypot(matrix.c, matrix.d)),
 			);
 			const pixelWidth = Math.ceil(w * scaleX);
 			const pixelHeight = Math.ceil(h * scaleY);
@@ -308,6 +311,13 @@ export const prepareFittedCanvases = (
 			// the filtering used by normal page paint, even on integer edges.
 			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
 			if ((mode === 'video' || objectFit === 'fill') && !reduceVideo) continue;
+			// A clone loses Web Animations, including paused effects. Leave the
+			// aligned canvas in place or let the DOM composer handle the crop.
+			const animatedVideo = reduceVideo && source.getAnimations().length > 0;
+			if (animatedVideo && !fit.pixelAligned) {
+				throw new Error('Cannot replace an animated video canvas');
+			}
+
 			// A fitted bitmap at the layer origin needs no paint transform.
 			// Adding one would lift static video above a positioned sibling.
 			// Off-origin canvases still need it or Chrome can paint at (0, 0).
@@ -355,14 +365,15 @@ export const prepareFittedCanvases = (
 			// cleared. Preserve the paint record for aligned images. Chromium can
 			// smooth enlarged pixel art even with image-rendering: pixelated.
 			if (
-				!reduceVideo &&
-				(centeredBitmap ||
-					(fit.pixelAligned &&
-						(style.imageRendering !== 'pixelated' ||
-							(fit.sourceWidth === fit.destWidth &&
-								fit.sourceHeight === fit.destHeight))))
+				animatedVideo ||
+				(!reduceVideo &&
+					(centeredBitmap ||
+						(fit.pixelAligned &&
+							(style.imageRendering !== 'pixelated' ||
+								(fit.sourceWidth === fit.destWidth &&
+									fit.sourceHeight === fit.destHeight)))))
 			) {
-				if (style.translate === 'none') {
+				if (!keepInFlow && style.translate === 'none') {
 					const {style: inline} = source;
 					const {translate} = inline;
 					const priority = inline.getPropertyPriority('translate');
@@ -397,6 +408,9 @@ export const prepareFittedCanvases = (
 			// shrink-to-fit ancestors even when its own used width stays unchanged.
 			const fractional =
 				keepInFlow &&
+				// The SVG viewport uses export coordinates and does not inherit
+				// the replaced canvas's CSS zoom. Keep the zoomed canvas proxy.
+				outputScale === scale &&
 				(pixelWidth !== w * scale || pixelHeight !== h * scale) &&
 				Number.isInteger(scale * 4) &&
 				matrix.isIdentity &&
@@ -432,9 +446,15 @@ export const prepareFittedCanvases = (
 				ancestor = ancestor.parentElement
 			) {
 				bounds.set(ancestor, ancestor.getBoundingClientRect());
+				const layout = getComputedStyle(ancestor);
+				// Freezing a flex item can redistribute free space among its
+				// siblings without changing the item or its container.
+				if (layout.display === 'flex' || layout.display === 'inline-flex') {
+					flexContainers.push(ancestor);
+				}
+
 				// Freezing a stretched item's width can redistribute auto tracks
 				// without moving the canvas or resizing the grid itself.
-				const layout = getComputedStyle(ancestor);
 				if (layout.display === 'grid' || layout.display === 'inline-grid') {
 					gridTracks.set(ancestor, getGridTracks(layout));
 				}
@@ -514,10 +534,26 @@ export const prepareFittedCanvases = (
 		}
 
 		// Finish all measurements before changing the live layout.
+		for (const container of flexContainers) {
+			// Boxless wrappers contribute their children directly to flex layout.
+			const items = Array.from(container.children);
+			for (const child of items) {
+				if (getComputedStyle(child).display === 'contents') {
+					for (const nested of child.children) items.push(nested);
+					continue;
+				}
+
+				bounds.set(child, child.getBoundingClientRect());
+			}
+		}
+
 		for (const canvas of retained.keys())
 			canvas.style.setProperty('translate', '0px', 'important');
-		for (const [proxy, source] of originals)
+		for (const [proxy, source] of originals) {
+			bounds.delete(source);
 			source.replaceWith(viewports.get(proxy) ?? proxy);
+		}
+
 		for (const [child, before] of siblings) {
 			if (child.parentElement && siblingPaint(child) !== before)
 				throw new Error('Fitting a canvas changed sibling paint');
