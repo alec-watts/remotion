@@ -309,7 +309,40 @@ export const prepareFittedCanvases = (
 			const pixelHeight = Math.ceil(h * scaleY);
 			// drawElementImage may sample a reduced video directly without
 			// the filtering used by normal page paint, even on integer edges.
-			const reduceVideo = video && (densityX > scaleX || densityY > scaleY);
+			// A cover crop may enlarge the decoded frame even in a reduced
+			// export. The fractional viewport still needs its own sampling grid.
+			const eighthScale =
+				scale < 1 &&
+				Number.isInteger(scale * 8) &&
+				!Number.isInteger(scale * 4);
+			const atOrigin = style.position === 'static' && left === 0 && top === 0;
+			const supportsViewport =
+				video &&
+				atOrigin &&
+				// The SVG viewport uses export coordinates and does not inherit
+				// the replaced canvas's CSS zoom. Keep the zoomed canvas proxy.
+				outputScale === scale &&
+				(pixelWidth !== w * scale || pixelHeight !== h * scale) &&
+				(Number.isInteger(scale * 4) || eighthScale) &&
+				matrix.isIdentity &&
+				style.display === 'block' &&
+				width === w &&
+				height === h &&
+				!insetX &&
+				!insetY &&
+				style.imageRendering === 'auto' &&
+				style.margin === '0px' &&
+				style.visibility === 'visible' &&
+				style.backgroundImage === 'none' &&
+				style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+				style.boxShadow === 'none' &&
+				style.outlineStyle === 'none' &&
+				style.borderRadius === '0px' &&
+				!createsStackingContext(source);
+			const fractionalCrop =
+				eighthScale && supportsViewport && objectFit === 'cover';
+			const reduceVideo =
+				video && (densityX > scaleX || densityY > scaleY || fractionalCrop);
 			if ((mode === 'video' || objectFit === 'fill') && !reduceVideo) continue;
 			// A clone loses Web Animations, including paused effects. Leave the
 			// aligned canvas in place or let the DOM composer handle the crop.
@@ -321,8 +354,7 @@ export const prepareFittedCanvases = (
 			// A fitted bitmap at the layer origin needs no paint transform.
 			// Adding one would lift static video above a positioned sibling.
 			// Off-origin canvases still need it or Chrome can paint at (0, 0).
-			const keepInFlow =
-				reduceVideo && style.position === 'static' && left === 0 && top === 0;
+			const keepInFlow = reduceVideo && atOrigin;
 			// A new transform can lift an in-flow canvas above earlier positioned siblings
 			// or later in-flow siblings.
 			// Leave those scenes to the DOM composer instead of changing paint order.
@@ -406,28 +438,7 @@ export const prepareFittedCanvases = (
 				proxy.style.setProperty('translate', '0px', 'important');
 			// A percentage-sized canvas can contribute its intrinsic width to
 			// shrink-to-fit ancestors even when its own used width stays unchanged.
-			const fractional =
-				keepInFlow &&
-				// The SVG viewport uses export coordinates and does not inherit
-				// the replaced canvas's CSS zoom. Keep the zoomed canvas proxy.
-				outputScale === scale &&
-				(pixelWidth !== w * scale || pixelHeight !== h * scale) &&
-				Number.isInteger(scale * 4) &&
-				matrix.isIdentity &&
-				style.display === 'block' &&
-				width === w &&
-				height === h &&
-				!insetX &&
-				!insetY &&
-				style.imageRendering === 'auto' &&
-				style.margin === '0px' &&
-				style.visibility === 'visible' &&
-				style.backgroundImage === 'none' &&
-				style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
-				style.boxShadow === 'none' &&
-				style.outlineStyle === 'none' &&
-				style.borderRadius === '0px' &&
-				!createsStackingContext(source);
+			const fractional = reduceVideo && supportsViewport;
 			if (fractional) {
 				viewports.set(proxy, fractionalViewport(proxy, w, h, scale));
 				// Replacing a canvas can invalidate canvas + .caption without
@@ -500,7 +511,12 @@ export const prepareFittedCanvases = (
 
 				paintBackground();
 				context.scale(scale, scale);
-				if (drawCanvasAtFractionalEdges(context, source, fit, paintBackground))
+				if (
+					drawCanvasAtFractionalEdges(context, source, fit, {
+						repaint: paintBackground,
+						integral: false,
+					})
+				)
 					continue;
 			} else {
 				context.scale(proxy.width / w, proxy.height / h);
@@ -516,7 +532,12 @@ export const prepareFittedCanvases = (
 				scale < 1 &&
 				pixelWidth === w * scale &&
 				pixelHeight === h * scale &&
-				drawCanvasAtFractionalEdges(context, source, fit)
+				drawCanvasAtFractionalEdges(
+					context,
+					source,
+					fit,
+					eighthScale ? {repaint: null, integral: true} : null,
+				)
 			)
 				continue;
 			if (fit.destWidth && fit.destHeight)

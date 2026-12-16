@@ -1016,6 +1016,51 @@ for (const [scale, frame, url, size] of [
 		new URL('./fixtures/video-stripes-1.5-fill-322x181.png', import.meta.url),
 		{width: 322, height: 181},
 	],
+	[
+		0.375,
+		7,
+		new URL(
+			'./fixtures/video-stripes-0.375-contain-220x272.png',
+			import.meta.url,
+		),
+		{width: 220, height: 272},
+	],
+	[
+		0.625,
+		7,
+		new URL(
+			'./fixtures/video-stripes-0.625-contain-220x272.png',
+			import.meta.url,
+		),
+		{width: 220, height: 272},
+	],
+	[
+		0.875,
+		7,
+		new URL(
+			'./fixtures/video-stripes-0.875-contain-220x272.png',
+			import.meta.url,
+		),
+		{width: 220, height: 272},
+	],
+	[
+		0.375,
+		9,
+		new URL(
+			'./fixtures/video-stripes-0.375-none-1080x1356.png',
+			import.meta.url,
+		),
+		{width: 1080, height: 1356},
+	],
+	[
+		0.625,
+		9,
+		new URL(
+			'./fixtures/video-stripes-0.625-none-1080x1356.png',
+			import.meta.url,
+		),
+		{width: 1080, height: 1356},
+	],
 	// Whole output dimensions can still leave partial pixels at the fitted edges.
 	[
 		0.5,
@@ -1416,6 +1461,25 @@ const makeVideoRow = () => {
 	document.body.append(row);
 	return {row, video};
 };
+
+test('uses a fractional viewport only for eligible enlarged cover crops', (t) => {
+	const {row, video} = makeVideoRow();
+	t.onTestFinished(() => row.remove());
+	video.style.cssText =
+		'display:block;width:220px;height:272px;object-fit:cover;border-radius:8px';
+	{
+		using _capture = prepareFittedCanvases(row, 0.875, 'video');
+		expect(row.firstChild).toBe(video);
+	}
+
+	video.style.borderRadius = '0';
+	{
+		using _capture = prepareFittedCanvases(row, 0.875, 'video');
+		expect(row.firstChild).toBeInstanceOf(SVGSVGElement);
+	}
+
+	expect(row.firstChild).toBe(video);
+});
 
 for (const depth of [0, 1, 2])
 	test(`video fitting preserves fractional flex growth through ${depth} display contents wrappers`, (t) => {

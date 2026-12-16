@@ -58,14 +58,17 @@ export const drawCanvasAtFractionalEdges = (
 	ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D,
 	canvas: HTMLCanvasElement,
 	fit: ObjectFitResult,
-	repaintBackground?: () => void,
+	viewport: {repaint: (() => void) | null; integral: boolean} | null,
 ) => {
 	const m = ctx.getTransform();
+	// Only the isolated video viewport can repaint partially covered edges
+	// at eighth scales without clearing pixels from earlier layers.
+	const precision = viewport && m.a < 1 ? 8 : 4;
 	if (
 		m.a !== m.d ||
 		m.a <= 0 ||
 		Number.isInteger(m.a) ||
-		!Number.isInteger(m.a * 4) ||
+		!Number.isInteger(m.a * precision) ||
 		m.b !== 0 ||
 		m.c !== 0 ||
 		!ctx.imageSmoothingEnabled ||
@@ -84,7 +87,7 @@ export const drawCanvasAtFractionalEdges = (
 	const edges = [x, y, x + width, y + height];
 	if (
 		edges.every(Number.isInteger) ||
-		!edges.every((edge) => Number.isInteger(edge * 4))
+		!edges.every((edge) => Number.isInteger(edge * precision))
 	) {
 		return false;
 	}
@@ -114,26 +117,42 @@ export const drawCanvasAtFractionalEdges = (
 	// clear existing content when painting into the shared DOM composer.
 	const innerX = columns.find((column) => column.interior);
 	const innerY = rows.find((row) => row.interior);
+	const eighthScale = !Number.isInteger(m.a * 4);
+	const croppedAtOrigin = (originX < 0 || originY < 0) && x === 0 && y === 0;
 	const unclipped =
-		repaintBackground &&
+		viewport &&
 		innerX &&
 		innerY &&
-		m.a > 1 &&
-		m.a % 1 === 0.5 &&
-		width % 1 === 0.5 &&
-		height % 1 === 0.5;
+		((eighthScale && (viewport.integral || croppedAtOrigin)) ||
+			(m.a > 1 && m.a % 1 === 0.5 && width % 1 === 0.5 && height % 1 === 0.5));
 	if (unclipped) {
-		ctx.drawImage(
-			canvas,
-			fit.sourceX,
-			fit.sourceY,
-			fit.sourceWidth,
-			fit.sourceHeight,
-			fit.destX,
-			fit.destY,
-			fit.destWidth,
-			fit.destHeight,
-		);
+		// A downscaled crop can be sampled directly in output coordinates.
+		// Keep layout coordinates if the fit first enlarges the source, to
+		// avoid a second rounding of the rescaled source rectangle.
+		const devicePixels =
+			eighthScale &&
+			!viewport.integral &&
+			croppedAtOrigin &&
+			fit.bitmap.width <= canvas.width &&
+			fit.bitmap.height <= canvas.height;
+		ctx.save();
+		try {
+			if (devicePixels) ctx.resetTransform();
+			ctx.drawImage(
+				canvas,
+				fit.sourceX,
+				fit.sourceY,
+				fit.sourceWidth,
+				fit.sourceHeight,
+				devicePixels ? x : fit.destX,
+				devicePixels ? y : fit.destY,
+				devicePixels ? width : fit.destWidth,
+				devicePixels ? height : fit.destHeight,
+			);
+		} finally {
+			ctx.restore();
+		}
+
 		const resetStrip = (left: number, top: number, w: number, h: number) => {
 			if (!w || !h) return;
 			ctx.save();
@@ -143,7 +162,7 @@ export const drawCanvasAtFractionalEdges = (
 				const area = new Path2D();
 				area.rect(left, top, w, h);
 				ctx.clip(area);
-				repaintBackground();
+				viewport.repaint?.();
 			} finally {
 				ctx.restore();
 			}

@@ -354,7 +354,7 @@ const drawReplacedElement = ({
 
 	if (
 		chromiumCanvas &&
-		drawCanvasAtFractionalEdges(contextToDraw, drawable, result)
+		drawCanvasAtFractionalEdges(contextToDraw, drawable, result, null)
 	) {
 		return;
 	}
