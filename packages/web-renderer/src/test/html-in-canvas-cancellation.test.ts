@@ -30,6 +30,7 @@ for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 				paintTimedOut: false,
 			} as unknown as HtmlInCanvasContext;
 			const capture = drawWithHtmlInCanvas({
+				outputSize: null,
 				scale: null,
 				transparent: true,
 				htmlInCanvasContext,
@@ -77,6 +78,7 @@ test('removes native paint and abort listeners if requestPaint throws', async ()
 	const removeAbort = vi.spyOn(controller.signal, 'removeEventListener');
 	await expect(
 		drawWithHtmlInCanvas({
+			outputSize: null,
 			scale: null,
 			transparent: true,
 			htmlInCanvasContext: {
@@ -112,6 +114,7 @@ test('honors custom timeoutInMilliseconds when waiting for native paint', async 
 		} as unknown as HtmlInCanvasContext;
 
 		const capture = drawWithHtmlInCanvas({
+			outputSize: null,
 			scale: null,
 			transparent: true,
 			htmlInCanvasContext,

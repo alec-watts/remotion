@@ -254,6 +254,11 @@ async function internalRenderImagesOnWeb<
 		}
 
 		const capturedFrame = await createLayer({
+			outputSize: {
+				// Match the server viewport without resizing the CSS layout or intermediate layers.
+				width: Math.max(1, Math.round(resolved.width * scale)),
+				height: Math.max(1, Math.round(resolved.height * scale)),
+			},
 			element: div,
 			transparent,
 			scale,

@@ -233,6 +233,7 @@ const getStageColor = (root: HTMLElement) => {
  * waitForReady) before calling this function.
  */
 export const drawWithHtmlInCanvas = async ({
+	outputSize,
 	scale,
 	htmlInCanvasContext,
 	element,
@@ -242,6 +243,7 @@ export const drawWithHtmlInCanvas = async ({
 	transparent,
 	timeoutInMilliseconds,
 }: {
+	outputSize: {width: number; height: number} | null;
 	htmlInCanvasContext: HtmlInCanvasContext;
 	element: HTMLElement;
 	scale: number | null;
@@ -287,7 +289,10 @@ export const drawWithHtmlInCanvas = async ({
 
 	ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);
 
-	const offscreen = new OffscreenCanvas(width, height);
+	const offscreen = new OffscreenCanvas(
+		outputSize?.width ?? width,
+		outputSize?.height ?? height,
+	);
 	const offCtx = offscreen.getContext('2d', {alpha: transparent});
 	if (!offCtx) {
 		throw new Error('Could not get offscreen context');

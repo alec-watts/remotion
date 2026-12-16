@@ -481,6 +481,7 @@ export const processNode = async ({
 		} = layer;
 
 		const tempContext = await createLayer({
+			outputSize: null,
 			transparent: true,
 			cutout: layerRect,
 			element,

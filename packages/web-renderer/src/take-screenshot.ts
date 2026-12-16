@@ -815,6 +815,7 @@ const contains3dTransform = (element: HTMLElement) => {
 };
 
 export const createLayer = async ({
+	outputSize,
 	element,
 	scale,
 	logLevel,
@@ -827,6 +828,7 @@ export const createLayer = async ({
 	waitForPageResponsiveness,
 	onlyRoot,
 }: {
+	outputSize: {width: number; height: number} | null;
 	element: HTMLElement | SVGElement;
 	scale: number;
 	logLevel: LogLevel;
@@ -839,8 +841,8 @@ export const createLayer = async ({
 	waitForPageResponsiveness: (() => Promise<void>) | null;
 	onlyRoot: boolean;
 }) => {
-	const scaledWidth = Math.ceil(cutout.width * scale);
-	const scaledHeight = Math.ceil(cutout.height * scale);
+	const scaledWidth = outputSize?.width ?? Math.ceil(cutout.width * scale);
+	const scaledHeight = outputSize?.height ?? Math.ceil(cutout.height * scale);
 
 	if (
 		!onlyBackgroundClipText &&
@@ -876,6 +878,7 @@ export const createLayer = async ({
 		} else {
 			try {
 				const offCtx = await drawWithHtmlInCanvas({
+					outputSize,
 					scale,
 					htmlInCanvasContext,
 					element,

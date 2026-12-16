@@ -205,6 +205,7 @@ test('can evict WebGL contexts after native capture without crashing', async (t)
 			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 		});
 		const captured = await drawWithHtmlInCanvas({
+			outputSize: null,
 			scale: null,
 			transparent: true,
 			htmlInCanvasContext,
@@ -626,6 +627,11 @@ test('uses native HTML-in-canvas only when explicitly enabled', async () => {
 // A CSS scale on a larger page does not reproduce viewport edge coverage.
 test.for([
 	{
+		scale: 0.625,
+		kind: 'overlay',
+		url: new URL('./fixtures/stage-overlay-0.625.png', import.meta.url),
+	},
+	{
 		scale: 0.5,
 		kind: 'overlay',
 		url: new URL('./fixtures/stage-overlay-0.5.png', import.meta.url),
@@ -653,12 +659,14 @@ test.for([
 			return;
 		}
 
+		const width = scale === 0.625 ? 218 : 217;
+		const height = scale === 0.625 ? 110 : 111;
 		const Scene = () => (
 			<div
 				style={{
 					position: 'absolute',
-					width: 217,
-					height: 111,
+					width,
+					height,
 					background:
 						kind === 'translucent' ? 'rgba(99,56,140,0.5)' : '#296bcd',
 				}}
@@ -670,7 +678,7 @@ test.for([
 							left: 120,
 							top: 40,
 							width: 80,
-							height: 60,
+							height: scale === 0.625 ? 56 : 60,
 							background: 'red',
 						}}
 					/>
@@ -679,8 +687,8 @@ test.for([
 		);
 		const composition = {
 			id: 'stage-edges',
-			width: 217,
-			height: 111,
+			width,
+			height,
 			fps: 30,
 			durationInFrames: 1,
 			component: Scene,
@@ -812,6 +820,7 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 
 	try {
 		await createLayer({
+			outputSize: null,
 			transparent: true,
 			cutout: new DOMRect(0, 0, 10, 10),
 			element,
@@ -1143,6 +1152,7 @@ test('restores fitted canvases after native paint, cancellation and draw errors'
 	);
 	const capture = (signal: AbortSignal | null) =>
 		drawWithHtmlInCanvas({
+			outputSize: null,
 			element,
 			htmlInCanvasContext,
 			signal,
@@ -1669,6 +1679,7 @@ test.for([
 			if (frame === 1 && columns === 80 && rows === 100)
 				canvas.style.objectPosition = '0% 0%';
 			const pending = drawWithHtmlInCanvas({
+				outputSize: null,
 				element,
 				htmlInCanvasContext,
 				signal: null,

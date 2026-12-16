@@ -316,3 +316,30 @@ test.each([
 		expect(mounts).toBe(0);
 	},
 );
+
+test.for([
+	[218, 110, 0.625, 136, 69],
+	[217, 111, 0.625, 136, 69],
+	[1, 1, 0.125, 1, 1],
+])(
+	'rounds still dimensions to the nearest device pixel for %s',
+	async ([width, height, scale, w, h]) => {
+		const result = await renderStillOnWeb({
+			composition: {
+				component: () => null,
+				width,
+				height,
+				id: 'rounded-still',
+				fps: 30,
+				durationInFrames: 1,
+			},
+			frame: 0,
+			inputProps: {},
+			licenseKey: 'free-license',
+			scale,
+			allowHtmlInCanvas: false,
+		});
+		const canvas = await result.canvas();
+		expect([canvas.width, canvas.height]).toEqual([w, h]);
+	},
+);
