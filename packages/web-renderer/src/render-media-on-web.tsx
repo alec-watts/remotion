@@ -653,6 +653,7 @@ const internalRenderMediaOnWeb = async <
 				if (videoEnabled) {
 					const createFrameStart = performance.now();
 					const layer = await createLayer({
+						outputSize: null,
 						element: div,
 						transparent,
 						scale,

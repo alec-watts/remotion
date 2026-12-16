@@ -209,6 +209,7 @@ test('can evict WebGL contexts after native capture without crashing', async (t)
 			requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 		});
 		const captured = await drawWithHtmlInCanvas({
+			outputSize: null,
 			scale: null,
 			transparent: true,
 			htmlInCanvasContext,
@@ -626,6 +627,198 @@ test('uses native HTML-in-canvas only when explicitly enabled', async () => {
 	}
 });
 
+// Server screenshots with forceDeviceScaleFactor and viewport deviceScaleFactor
+// both set to the export scale, including the plain and translucent controls.
+test.for([
+	{scale: 0.5, kind: 'clipped', url: null},
+	{
+		scale: 0.625,
+		kind: 'fractional',
+		url: new URL('./fixtures/stage-fractional-0.625.png', import.meta.url),
+	},
+	{
+		scale: 0.375,
+		kind: 'thin',
+		url: new URL('./fixtures/stage-thin-0.375.png', import.meta.url),
+	},
+	{
+		scale: 0.8,
+		kind: 'fractional',
+		url: new URL('./fixtures/stage-fractional-0.8.png', import.meta.url),
+	},
+	{
+		scale: 1.2,
+		kind: 'offset',
+		url: new URL('./fixtures/stage-offset-1.2.png', import.meta.url),
+	},
+	{
+		scale: 0.625,
+		kind: 'overlay',
+		url: new URL('./fixtures/stage-overlay-0.625.png', import.meta.url),
+	},
+	{
+		scale: 0.5,
+		kind: 'overlay',
+		url: new URL('./fixtures/stage-overlay-0.5.png', import.meta.url),
+	},
+	{
+		scale: 1.5,
+		kind: 'overlay',
+		url: new URL('./fixtures/stage-overlay-1.5.png', import.meta.url),
+	},
+	{
+		scale: 0.5,
+		kind: 'translucent',
+		url: new URL('./fixtures/stage-translucent-0.5.png', import.meta.url),
+	},
+	{
+		scale: 0.5,
+		kind: 'plain',
+		url: new URL('./fixtures/stage-plain-0.5.png', import.meta.url),
+	},
+])(
+	'captures the $kind stage at $scale without changing its outer alpha',
+	async ({kind, scale, url}, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const odd = scale === 0.5 || scale === 1.5;
+		const width = !odd ? 218 : 217;
+		const height = !odd ? 110 : 111;
+		const Scene = () => (
+			<div
+				style={{
+					position: 'absolute',
+					width,
+					height,
+					clip: kind === 'clipped' ? 'rect(0px, 0px, 0px, 0px)' : undefined,
+					background:
+						kind === 'translucent' ? 'rgba(99,56,140,0.5)' : '#296bcd',
+				}}
+			>
+				{kind !== 'plain' && (
+					<div
+						style={{
+							position: 'absolute',
+							left: kind === 'offset' ? 137 : 120,
+							top: 40,
+							width: kind === 'thin' ? 1 : 80,
+							height: kind === 'overlay' && scale === 0.625 ? 56 : 60,
+							background: 'red',
+						}}
+					/>
+				)}
+			</div>
+		);
+		const composition = {
+			id: 'stage-edges',
+			width,
+			height,
+			fps: 30,
+			durationInFrames: 1,
+			component: Scene,
+		};
+		const reference = url
+			? await (await fetch(url)).blob()
+			: await captureNativeReference({...composition, width: 109, height: 56});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
+test.for([0.625, 1.5])(
+	'paints scaled captions at the requested font size at %s',
+	async (scale, t) => {
+		if (!supportsNativeHtmlInCanvas()) {
+			t.skip();
+			return;
+		}
+
+		const caption = (factor: number) => () => (
+			<div style={{position: 'absolute', inset: 0, background: '#141421'}}>
+				<span
+					style={{
+						position: 'absolute',
+						left: 16 * factor,
+						top: 24 * factor,
+						width: 280 * factor,
+						fontFamily: 'Arial',
+						fontSize: 24 * factor,
+						color: 'white',
+						textDecoration: 'underline',
+					}}
+				>
+					To the moon &amp; back
+				</span>
+			</div>
+		);
+		const composition = {
+			id: 'scaled-caption',
+			width: 320,
+			height: 176,
+			fps: 30,
+			durationInFrames: 1,
+			component: caption(1),
+		};
+		const reference = await captureNativeReference({
+			...composition,
+			width: 320 * scale,
+			height: 176 * scale,
+			component: caption(scale),
+		});
+		const call = vi.spyOn(
+			CanvasRenderingContext2D.prototype as CanvasRenderingContext2D & {
+				drawElementImage: () => void;
+			},
+			'drawElementImage',
+		);
+		t.onTestFinished(() => {
+			call.mockRestore();
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition,
+				scale,
+				frame: 0,
+				licenseKey: 'free-license',
+				inputProps: {},
+				allowHtmlInCanvas: true,
+				transparent: true,
+			})
+		).blob({format: 'png'});
+		expect(call).toHaveBeenCalledOnce();
+		expect(call.mock.results[0].type).toBe('return');
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);
+
 test.for([0.5, 1.5])(
 	'preserves the requested scale %s for odd-sized compositions',
 	async (scale, t) => {
@@ -724,6 +917,7 @@ test('does not create a nested HTML-in-canvas capture before Chrome 157', async 
 
 	try {
 		await createLayer({
+			outputSize: null,
 			transparent: true,
 			cutout: new DOMRect(0, 0, 10, 10),
 			element,
@@ -1292,6 +1486,7 @@ test.for([
 		);
 		const capture = (signal: AbortSignal | null) =>
 			drawWithHtmlInCanvas({
+				outputSize: null,
 				element,
 				htmlInCanvasContext,
 				signal,
@@ -2023,6 +2218,7 @@ test.for([
 			if (frame === 1 && columns === 80 && rows === 100)
 				canvas.style.objectPosition = '0% 0%';
 			const pending = drawWithHtmlInCanvas({
+				outputSize: null,
 				element,
 				htmlInCanvasContext,
 				signal: null,

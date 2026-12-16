@@ -169,6 +169,33 @@ const waitForPaint = (
 	});
 };
 
+// Snap box edges during layout, as Chrome does when launched with a
+// device scale. Scaling the recorded paint alone blends partial pixels.
+const prepareScaledLayout = (
+	canvas: HTMLCanvasElement,
+	root: HTMLElement,
+	scale: number | null,
+) => {
+	if (
+		!scale ||
+		scale === 1 ||
+		root.querySelector(
+			':not(div, span, p, b, strong, i, em, u, s, br, h1, h2, h3, h4, h5, h6)',
+		)
+	)
+		return null;
+	const {style} = canvas;
+	const previous = style.getPropertyValue('zoom');
+	const priority = style.getPropertyPriority('zoom');
+	// Below 50%, Chrome lays out at half size and scales the result.
+	const zoom = Math.max(0.5, scale);
+	style.setProperty('zoom', String(zoom), 'important');
+	return {
+		ratio: scale / zoom,
+		[Symbol.dispose]: () => style.setProperty('zoom', previous, priority),
+	};
+};
+
 /**
  * Triggers a fresh paint record via requestPaint(), waits for the paint event,
  * then captures the element into an OffscreenCanvas using drawElementImage.
@@ -177,6 +204,7 @@ const waitForPaint = (
  * waitForReady) before calling this function.
  */
 export const drawWithHtmlInCanvas = async ({
+	outputSize,
 	scale,
 	htmlInCanvasContext,
 	element,
@@ -186,6 +214,7 @@ export const drawWithHtmlInCanvas = async ({
 	transparent,
 	timeoutInMilliseconds,
 }: {
+	outputSize: {width: number; height: number} | null;
 	htmlInCanvasContext: HtmlInCanvasContext;
 	element: HTMLElement;
 	scale: number | null;
@@ -206,6 +235,9 @@ export const drawWithHtmlInCanvas = async ({
 		layoutCanvas.height = height;
 	}
 
+	using layout = signal?.aborted
+		? null
+		: prepareScaledLayout(layoutCanvas, element, scale);
 	// Chrome 158/159 also need position corrections for authored canvases.
 	const legacyFit = /Chrom(?:e|ium)\/15[89]\./.test(
 		element.ownerDocument.defaultView?.navigator.userAgent ?? '',
@@ -220,9 +252,25 @@ export const drawWithHtmlInCanvas = async ({
 	);
 
 	ctx.reset();
-	ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);
+	if (layout) {
+		// Layout is quantized to CSS subpixels. Use the recorded extent to
+		// avoid stretching the interior by the final fraction of a pixel.
+		const rect = element.getBoundingClientRect();
+		ctx.drawElementImage(
+			element,
+			0,
+			0,
+			rect.width * layout.ratio,
+			rect.height * layout.ratio,
+		);
+	} else {
+		ctx.drawElementImage(element, 0, 0, scaledWidth, scaledHeight);
+	}
 
-	const offscreen = new OffscreenCanvas(width, height);
+	const offscreen = new OffscreenCanvas(
+		outputSize?.width ?? width,
+		outputSize?.height ?? height,
+	);
 	const offCtx = offscreen.getContext('2d', {alpha: transparent});
 	if (!offCtx) {
 		throw new Error('Could not get offscreen context');

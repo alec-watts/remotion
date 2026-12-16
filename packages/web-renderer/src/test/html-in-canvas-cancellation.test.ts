@@ -8,11 +8,12 @@ for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 	test(`cancels native capture ${stage} and releases paint resources`, async () => {
 		vi.useFakeTimers();
 		try {
-			const layoutCanvas = Object.assign(new EventTarget(), {
+			const layoutCanvas = Object.assign(document.createElement('canvas'), {
 				width: 1,
 				height: 1,
 				requestPaint: vi.fn(),
 			});
+			layoutCanvas.style.setProperty('zoom', '1.25', 'important');
 			const removePaint = vi.spyOn(layoutCanvas, 'removeEventListener');
 			const controller = new AbortController();
 			const removeAbort = vi.spyOn(controller.signal, 'removeEventListener');
@@ -30,7 +31,8 @@ for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 				paintTimedOut: false,
 			} as unknown as HtmlInCanvasContext;
 			const capture = drawWithHtmlInCanvas({
-				scale: null,
+				outputSize: null,
+				scale: 0.625,
 				transparent: true,
 				htmlInCanvasContext,
 				element: document.createElement('div'),
@@ -41,6 +43,9 @@ for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 			});
 			// Attach the rejection handler before cancelling or flushing timers.
 			const rejected = expect(capture).rejects.toBe(reason);
+			expect(layoutCanvas.style.zoom).toBe(
+				stage === 'before request' ? '1.25' : '0.625',
+			);
 			if (stage === 'after paint') {
 				layoutCanvas.dispatchEvent(new Event('paint'));
 			}
@@ -48,6 +53,8 @@ for (const stage of ['before request', 'waiting for paint', 'after paint']) {
 			controller.abort(reason);
 			await vi.runAllTimersAsync();
 			await rejected;
+			expect(layoutCanvas.style.zoom).toBe('1.25');
+			expect(layoutCanvas.style.getPropertyPriority('zoom')).toBe('important');
 			expect(removePaint).toHaveBeenCalledWith('paint', expect.any(Function));
 			expect(removeAbort).toHaveBeenCalledWith('abort', expect.any(Function));
 			expect(vi.getTimerCount()).toBe(0);
@@ -77,6 +84,7 @@ test('removes native paint and abort listeners if requestPaint throws', async ()
 	const removeAbort = vi.spyOn(controller.signal, 'removeEventListener');
 	await expect(
 		drawWithHtmlInCanvas({
+			outputSize: null,
 			scale: null,
 			transparent: true,
 			htmlInCanvasContext: {
@@ -112,6 +120,7 @@ test('honors custom timeoutInMilliseconds when waiting for native paint', async 
 		} as unknown as HtmlInCanvasContext;
 
 		const capture = drawWithHtmlInCanvas({
+			outputSize: null,
 			scale: null,
 			transparent: true,
 			htmlInCanvasContext,
