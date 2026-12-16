@@ -1,5 +1,11 @@
 import React, {useLayoutEffect, useRef} from 'react';
-import {AbsoluteFill, Img, Internals, useCurrentFrame} from 'remotion';
+import {
+	AbsoluteFill,
+	Img,
+	Internals,
+	useCurrentFrame,
+	useVideoConfig,
+} from 'remotion';
 import type {ObjectFit} from '../../drawing/calculate-object-fit';
 
 const svg =
@@ -284,8 +290,7 @@ const VideoViewport = ({adjacent}: {readonly adjacent: boolean}) => {
 	// Move the caption one pixel into the fitted bitmap between frames 2 and 3.
 	const letterbox = frame === 2 || frame === 3;
 	const stripes = frame >= 6;
-	const width = 217;
-	const height = 271;
+	const {width, height} = useVideoConfig();
 	return (
 		<div className="video-viewport" style={{width, height, background}}>
 			<style>

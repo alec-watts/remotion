@@ -976,7 +976,7 @@ test('scales and releases the HTML-in-canvas backing store across setup and tear
 
 // Transparent native screenshots at the requested device scale. The earlier positioned
 // overlay must paint above the in-flow bitmap even when its extent rounds up.
-for (const [scale, frame, url] of [
+for (const [scale, frame, url, size] of [
 	[0.5, 0, new URL('./fixtures/video-viewport-0.5-0.png', import.meta.url)],
 	[0.5, 1, new URL('./fixtures/video-viewport-0.5-1.png', import.meta.url)],
 	[1.5, 0, new URL('./fixtures/video-viewport-1.5-0.png', import.meta.url)],
@@ -994,9 +994,31 @@ for (const [scale, frame, url] of [
 		new URL('./fixtures/video-stripes-1.5-contain.png', import.meta.url),
 	],
 	[1.5, 8, new URL('./fixtures/video-stripes-1.5-fill.png', import.meta.url)],
+	// Only one viewport edge lands on a half pixel. Keep the other axis exact.
+	[
+		1.5,
+		6,
+		new URL('./fixtures/video-stripes-1.5-cover-218x271.png', import.meta.url),
+		{width: 218, height: 271},
+	],
+	[
+		1.5,
+		7,
+		new URL(
+			'./fixtures/video-stripes-1.5-contain-361x640.png',
+			import.meta.url,
+		),
+		{width: 361, height: 640},
+	],
+	[
+		1.5,
+		8,
+		new URL('./fixtures/video-stripes-1.5-fill-322x181.png', import.meta.url),
+		{width: 322, height: 181},
+	],
 ] as const) {
 	test.for(frame < 2 ? [false, true] : [false])(
-		`keeps fractional video below overlays at ${scale}x on frame ${frame} with adjacent selector %s`,
+		`keeps fractional video below overlays at ${scale}x on frame ${frame}${size ? ` at ${size.width}x${size.height}` : ''} with adjacent selector %s`,
 		async (adjacent, t) => {
 			if (!supportsNativeHtmlInCanvas()) {
 				t.skip();
@@ -1015,7 +1037,7 @@ for (const [scale, frame, url] of [
 			});
 			const actual = await (
 				await renderStillOnWeb({
-					composition: videoViewport,
+					composition: {...videoViewport, ...size},
 					scale,
 					frame,
 					licenseKey: 'free-license',
