@@ -1,9 +1,8 @@
 import {AbsoluteFill} from 'remotion';
-import {expect, test} from 'vitest';
+import {test} from 'vitest';
 import {server} from 'vitest/browser';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {rasterMask} from './fixtures/mask-image-url-sizing';
 import {captureNativeReference, countNativePixels} from './native-reference';
 test('compare clipped masks', async () => {
 	for (const [label, op] of Object.entries({
