@@ -1,0 +1,44 @@
+name: Verify wrapped captions on macOS 26
+on:
+  push:
+    branches: [codex/paragraph-check-31-dec15]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 24
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install chromium webkit
+          status=0
+          for b in chromium webkit; do
+            bunx vitest --run --project "$b" --maxWorkers=1 --repeats 2 src/test/text.test.tsx src/test/background-clip.test.tsx src/test/shadow-card.test.tsx src/test/wrapped-paragraphs.test.tsx src/test/text-svg-fallback.test.ts --reporter=verbose || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paragraph-control
+          path: |
+            packages/web-renderer/.vitest/attachments/
+            packages/web-renderer/src/test/__screenshots__/native-pixel-failures/
+          include-hidden-files: true
+          retention-days: 3
