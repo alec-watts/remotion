@@ -26,7 +26,7 @@ jobs:
       - working-directory: packages/web-renderer
         run: |
           bunx playwright install --with-deps firefox chromium webkit
-          bunx vitest --run --project firefox --project chromium --project webkit --maxWorkers=1 -u src/test/background-clip.test.tsx
+          bunx vitest --run --project firefox --project chromium --project webkit --maxWorkers=1 src/test/background-clip.test.tsx --update
           bunx vitest --run --project firefox --project chromium --project webkit --maxWorkers=1 src/test/background-clip.test.tsx src/test/gradient-origin.test.tsx
       - uses: actions/upload-artifact@v4
         with:
