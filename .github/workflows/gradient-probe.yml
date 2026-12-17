@@ -8,9 +8,9 @@ jobs:
   compare:
     strategy:
       matrix:
-        os: [macos-26]
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
         with:
