@@ -1,0 +1,34 @@
+name: Verify gradient clip fixtures
+on:
+  push:
+    branches: [codex/gradient-ci-dec17]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install --with-deps firefox chromium webkit
+          bunx vitest --run --project firefox --project chromium --project webkit --maxWorkers=1 -u src/test/background-clip.test.tsx
+          bunx vitest --run --project firefox --project chromium --project webkit --maxWorkers=1 src/test/background-clip.test.tsx src/test/gradient-origin.test.tsx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gradient-clips
+          path: packages/web-renderer/src/test/__screenshots__/background-clip.test.tsx/*.png
