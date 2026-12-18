@@ -13,7 +13,10 @@ const frames = Array.from(
 test.for(frames)(
 	'positions linear gradient tiles independently of the painting clip at frame %i',
 	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
+		if (
+			t.task.file.projectName !== 'chromium' &&
+			!(frame === 33 && t.task.file.projectName === 'webkit')
+		) {
 			t.skip();
 			return;
 		}
@@ -38,7 +41,10 @@ test.for(frames)(
 test.for(frames.slice(15))(
 	'preserves fractional gradient edges and transformed child paint at 2× at frame %i',
 	async (frame, t) => {
-		if (t.task.file.projectName !== 'chromium') {
+		if (
+			t.task.file.projectName !== 'chromium' &&
+			!(frame === 33 && t.task.file.projectName === 'webkit')
+		) {
 			t.skip();
 			return;
 		}

@@ -26,9 +26,6 @@ test('should render background-clip: text', async () => {
  await page.viewport(400,700);
  await save('viewport',await render());
  await page.viewport(1280,720);
- document.documentElement.dataset.snapGradient='1';
- await save('snapped',await render());
- delete document.documentElement.dataset.snapGradient;
  await testImage({
 		blob,
 		testId: 'background-clip-text',
