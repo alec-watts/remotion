@@ -62,45 +62,51 @@ const repeats = [
 	'repeat round',
 	'space repeat',
 ];
-const sizes = ['auto', '20px 20px', '30% auto', 'auto 12px'];
+const unevenSizes = ['auto', '20px 20px', '30% auto', 'auto 12px'];
+const alignedSizes = ['auto', '16px 8px', '50% 16px', 'auto 16px'];
+
+const RasterMaskTiles: React.FC = () => {
+	const frame = useCurrentFrame();
+	const layered = frame % 2 === 1;
+	const aligned = frame >= 2;
+	const sizes = aligned ? alignedSizes : unevenSizes;
+	return (
+		<AbsoluteFill style={{backgroundColor: 'white'}}>
+			{repeats.map((maskRepeat, row) =>
+				sizes.map((size, column) => (
+					<div
+						key={maskRepeat + size}
+						style={{
+							position: 'absolute',
+							left: column * 100 + 4,
+							top: row * 40 + 2,
+							width: aligned ? 96 : 87,
+							height: aligned ? 32 : 35,
+							backgroundColor: 'black',
+							maskImage:
+								'url("' +
+								rasterMask +
+								'")' +
+								(layered
+									? ', linear-gradient(90deg,black 50%,transparent 50%)'
+									: ''),
+							maskSize: layered ? size + ', 100% 100%' : size,
+							maskRepeat: layered ? maskRepeat + ', no-repeat' : maskRepeat,
+							maskPosition: 'center',
+							maskComposite: layered ? 'intersect' : 'add',
+						}}
+					/>
+				)),
+			)}
+		</AbsoluteFill>
+	);
+};
 
 export const rasterMaskTiles = {
 	id: 'raster-mask-tiles',
 	width: 400,
 	height: 320,
-	durationInFrames: 2,
+	durationInFrames: 4,
 	fps: 30,
-	component: () => {
-		const layered = useCurrentFrame() === 1;
-		return (
-			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				{repeats.map((maskRepeat, row) =>
-					sizes.map((size, column) => (
-						<div
-							key={maskRepeat + size}
-							style={{
-								position: 'absolute',
-								left: column * 100 + 4,
-								top: row * 40 + 2,
-								width: 87,
-								height: 35,
-								backgroundColor: 'black',
-								maskImage:
-									'url("' +
-									rasterMask +
-									'")' +
-									(layered
-										? ', linear-gradient(90deg,black 50%,transparent 50%)'
-										: ''),
-								maskSize: layered ? size + ', 100% 100%' : size,
-								maskRepeat: layered ? maskRepeat + ', no-repeat' : maskRepeat,
-								maskPosition: 'center',
-								maskComposite: layered ? 'intersect' : 'add',
-							}}
-						/>
-					)),
-				)}
-			</AbsoluteFill>
-		);
-	},
+	component: RasterMaskTiles,
 } as const;

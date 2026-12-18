@@ -44,6 +44,8 @@ const isTiledGradient = (
 };
 
 export const handleMask = async ({
+	parentCanvas,
+	parentRect,
 	maskImageInfo,
 	maskRect,
 	precomposeRect,
@@ -51,6 +53,8 @@ export const handleMask = async ({
 	scale,
 	internalState,
 }: {
+	parentCanvas: OffscreenCanvas;
+	parentRect: DOMRect;
 	maskImageInfo: MaskImageInfo;
 	maskRect: DOMRect;
 	precomposeRect: DOMRect;
@@ -68,6 +72,48 @@ export const handleMask = async ({
 			scale,
 			internalState,
 		});
+		// WebKit rounds fractional tile samples in the coordinate space of the
+		// drawing surface. Rasterize siblings on the same pixel grid. Only
+		// borrow the surface synchronously after the image has loaded.
+		if (
+			isWebKit(navigator.userAgent) &&
+			maskImageInfo.layers.some(
+				(layer) => layer?.type === 'url' && needsCssTiling(layer.maskRepeat),
+			) &&
+			!maskImageInfo.style.maskClip.includes('no-clip') &&
+			maskRect.left >= parentRect.left &&
+			maskRect.top >= parentRect.top &&
+			(maskRect.right - parentRect.left) * scale <= parentCanvas.width &&
+			(maskRect.bottom - parentRect.top) * scale <= parentCanvas.height
+		) {
+			const x = Math.round((precomposeRect.left - parentRect.left) * scale);
+			const y = Math.round((precomposeRect.top - parentRect.top) * scale);
+			const {width, height} = tempContext.canvas;
+			const surface = internalState.getMaskSurface(
+				parentCanvas.width,
+				parentCanvas.height,
+			);
+			if (surface) {
+				try {
+					surface.drawImage(groupImage, x, y);
+					tempContext.globalCompositeOperation = 'destination-in';
+					tempContext.drawImage(
+						surface.canvas,
+						x,
+						y,
+						width,
+						height,
+						0,
+						0,
+						width,
+						height,
+					);
+				} finally {
+					surface.clearRect(x, y, width, height);
+				}
+				return;
+			}
+		}
 		const singleGradient =
 			maskImageInfo.layers.length === 1 &&
 			maskImageInfo.layers[0]?.type === 'gradient';
