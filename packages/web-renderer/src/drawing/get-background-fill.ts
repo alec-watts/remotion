@@ -631,6 +631,7 @@ export const getBackgroundFill = async ({
 					backgroundRepeat.split(',')[0].trim().replace(/space/g, 'no-repeat'),
 				);
 				const matrix = contextToDraw.getTransform();
+                if(document.documentElement.dataset.snapGradient){const w=Math.round(rect.right)-Math.round(rect.left); const h=Math.round(rect.bottom)-Math.round(rect.top); rect.x=Math.round(rect.left);rect.y=Math.round(rect.top);rect.width=w;rect.height=h;}
 				const extent = Math.min(
 					4096,
 					Math.max(contextToDraw.canvas.width, contextToDraw.canvas.height),

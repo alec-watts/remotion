@@ -16,7 +16,7 @@ test('should render background-clip: text', async () => {
 	).blob({format: 'png'});
 
 	const blob=await render();
- const save=async(name,b)=>{
+ const save=async(name:string,b:Blob)=>{
  let binary='';
  for(const byte of new Uint8Array(await b.arrayBuffer())) binary+=String.fromCharCode(byte);
  await server.commands.writeFile('clip-results/raw-'+name+'.png',btoa(binary),'base64');
@@ -26,6 +26,9 @@ test('should render background-clip: text', async () => {
  await page.viewport(400,700);
  await save('viewport',await render());
  await page.viewport(1280,720);
+ document.documentElement.dataset.snapGradient='1';
+ await save('snapped',await render());
+ delete document.documentElement.dataset.snapGradient;
  await testImage({
 		blob,
 		testId: 'background-clip-text',
