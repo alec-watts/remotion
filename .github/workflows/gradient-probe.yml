@@ -25,10 +25,12 @@ jobs:
       - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
       - working-directory: packages/web-renderer
         run: |
-          bunx playwright install --with-deps firefox chromium webkit
-          bunx vitest --run --project firefox --project chromium --project webkit --maxWorkers=1 src/test/background-clip.test.tsx --update
-          bunx vitest --run --project firefox --project chromium --project webkit --maxWorkers=1 src/test/background-clip.test.tsx src/test/gradient-origin.test.tsx
+          bunx playwright install --with-deps webkit
+          bunx vitest --run --project webkit --maxWorkers=1 src/test/background-clip.test.tsx || echo "Collecting WebKit differences"
+          bunx vitest --run --project webkit --maxWorkers=1 src/test/background-clip.test.tsx --update=all
+          bunx vitest --run --project webkit --maxWorkers=1 src/test/background-clip.test.tsx
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: gradient-clips
-          path: packages/web-renderer/src/test/__screenshots__/background-clip.test.tsx/*.png
+          path: packages/web-renderer/src/test/__screenshots__/background-clip.test.tsx/*webkit*.png

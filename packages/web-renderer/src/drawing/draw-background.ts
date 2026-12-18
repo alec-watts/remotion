@@ -5,6 +5,7 @@ import {getBlendMode} from './calculate-transforms';
 import {getBackgroundFill, isColorTransparent} from './get-background-fill';
 import {getBoxBasedOnBackgroundClip} from './get-padding-box';
 import {hasPreserve3dParent} from './isolation';
+import type {Layer} from './linear-layers';
 import {parseUrlFunction} from './mask-image';
 
 // Snap the edges in output pixels. Drawing a text mask back at a fractional
@@ -21,8 +22,10 @@ const snapTextBox = (rect: DOMRect, scale: number) => {
 };
 
 export const drawBackground = async ({
+	layer,
 	blurred,
 	hasCssTransform,
+	snapGradientBox,
 	backgroundImage,
 	context,
 	rect,
@@ -36,8 +39,10 @@ export const drawBackground = async ({
 	offsetTop: parentOffsetTop,
 	scale,
 }: {
+	layer: Layer;
 	blurred: boolean;
 	hasCssTransform: boolean;
+	snapGradientBox: (box: DOMRect) => DOMRect;
 	backgroundImage: string;
 	context: OffscreenCanvasRenderingContext2D;
 	rect: DOMRect;
@@ -81,8 +86,19 @@ export const drawBackground = async ({
 		clipText && !hasCssTransform && computedStyle.filter === 'none'
 			? snapTextBox(rect, scale)
 			: rect;
+	// Chromium snaps both edges of the layout box before scaling the gradient.
+	// Use the same box for clipping and sizing to avoid exposing a second tile.
+	const snapGradient =
+		!clipText &&
+		!hasCssTransform &&
+		backgroundImage.startsWith('linear-gradient(') &&
+		computedStyle.borderRadius === '0px' &&
+		/Chrome\/|Chromium\//.test(
+			element.ownerDocument.defaultView?.navigator.userAgent ?? '',
+		);
+	const paintBox = snapGradient ? snapGradientBox(rect) : backgroundBox;
 	const boundingRect = getBoxBasedOnBackgroundClip(
-		backgroundBox,
+		paintBox,
 		computedStyle,
 		backgroundClip,
 	);
@@ -92,6 +108,14 @@ export const drawBackground = async ({
 	}
 
 	if (clipText) {
+		// An empty layer would composite the glyph mask itself on disposal.
+		if (
+			backgroundImage === 'none' &&
+			(!backgroundColor || isColorTransparent(backgroundColor))
+		) {
+			return;
+		}
+
 		offsetLeft = boundingRect.left;
 		offsetTop = boundingRect.top;
 		const originalBackgroundClip = element.style.backgroundClip;
@@ -123,9 +147,11 @@ export const drawBackground = async ({
 	}
 
 	const positioningArea = getBoxBasedOnBackgroundClip(
-		backgroundBox,
+		paintBox,
 		computedStyle,
-		computedStyle.backgroundOrigin,
+		backgroundImage.startsWith('linear-gradient(')
+			? layer.backgroundOrigin.split(',')[0].trim()
+			: layer.backgroundOrigin,
 	);
 	const paintFill = (
 		target: OffscreenCanvasRenderingContext2D,
@@ -220,11 +246,11 @@ export const drawBackground = async ({
 		backgroundContext.fillRect(0, 0, boundingRect.width, boundingRect.height);
 		const groupFill = await getBackgroundFill({
 			backgroundImage,
-			backgroundRepeat: computedStyle.backgroundRepeat,
+			backgroundRepeat: layer.backgroundRepeat,
 			internalState,
 			positioningArea,
-			backgroundPosition: computedStyle.backgroundPosition,
-			backgroundSize: computedStyle.backgroundSize,
+			backgroundPosition: layer.backgroundPosition,
+			backgroundSize: layer.backgroundSize,
 			contextToDraw: backgroundContext,
 			boundingRect,
 			offsetLeft: boundingRect.left,
@@ -279,11 +305,11 @@ export const drawBackground = async ({
 
 	const backgroundFill = await getBackgroundFill({
 		backgroundImage,
-		backgroundRepeat: computedStyle.backgroundRepeat,
+		backgroundRepeat: layer.backgroundRepeat,
 		internalState,
 		positioningArea,
-		backgroundPosition: computedStyle.backgroundPosition,
-		backgroundSize: computedStyle.backgroundSize,
+		backgroundPosition: layer.backgroundPosition,
+		backgroundSize: layer.backgroundSize,
 		contextToDraw,
 		boundingRect,
 		offsetLeft,
