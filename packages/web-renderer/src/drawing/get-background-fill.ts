@@ -2,6 +2,7 @@ import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect} from './background-image-rect';
 import {getNarrowerRect} from './clamp-rect-to-parent-bounds';
 import {parseUrlFunction} from './mask-image';
+import {isWebKit} from './opacity';
 import {
 	createCanvasGradient,
 	getCanvasGradientRange,
@@ -354,7 +355,7 @@ export const getBackgroundFill = async ({
 }): Promise<
 	| CanvasGradient
 	| CanvasPattern
-	| {image: ImageBitmap; rects: Iterable<DOMRect>}
+	| {image: ImageBitmap | OffscreenCanvas; rects: Iterable<DOMRect>}
 	| null
 > => {
 	if (backgroundImage && backgroundImage !== 'none') {
@@ -639,13 +640,14 @@ export const getBackgroundFill = async ({
 					matrix.b === 0 && matrix.c === 0 && matrix.a > 0 && matrix.d > 0;
 				// Chromium caps repeated picture tiles at 2048² pixels before
 				// rounding each dimension up. A single non-repeating fill stays sharp.
+				const chromium = /Chrome\/|Chromium\//.test(navigator.userAgent);
 				const area = rect.width * rect.height * matrix.a * matrix.d;
 				const reduction =
 					aligned &&
 					repeat !== 'no-repeat' &&
 					area > 2048 ** 2 &&
 					(rect.width * matrix.a > extent || rect.height * matrix.d > extent) &&
-					/Chrome\/|Chromium\//.test(navigator.userAgent)
+					chromium
 						? 2048 / Math.sqrt(area)
 						: 1;
 				const x = gradientAxis({
@@ -679,6 +681,7 @@ export const getBackgroundFill = async ({
 						const left = offsetLeft + x.origin - dx;
 						const top = offsetTop + y.origin - dy;
 						ctx.fillStyle = createCanvasGradient({
+							snapTileEndpoints: chromium || isWebKit(navigator.userAgent),
 							ctx,
 							rect,
 							gradientInfo,
@@ -695,6 +698,39 @@ export const getBackgroundFill = async ({
 					}
 				}
 
+				if (
+					isWebKit(navigator.userAgent) &&
+					aligned &&
+					repeat === 'repeat' &&
+					x.repeat &&
+					y.repeat &&
+					rect.width >= boundingRect.width / 2 &&
+					rect.height >= boundingRect.height / 2 &&
+					Number.isInteger(rect.x - offsetLeft) &&
+					Number.isInteger(rect.y - offsetTop) &&
+					Number.isInteger(rect.width) &&
+					Number.isInteger(rect.height)
+				) {
+					const rects: DOMRect[] = [];
+					const minX = Math.floor((boundingRect.left - rect.left) / rect.width);
+					const minY = Math.floor((boundingRect.top - rect.top) / rect.height);
+					const maxX = Math.ceil((boundingRect.right - rect.left) / rect.width);
+					const maxY = Math.ceil(
+						(boundingRect.bottom - rect.top) / rect.height,
+					);
+					for (let ix = minX; ix < maxX; ix++)
+						for (let iy = minY; iy < maxY; iy++) {
+							rects.push(
+								new DOMRect(
+									rect.x + ix * rect.width,
+									rect.y + iy * rect.height,
+									rect.width,
+									rect.height,
+								),
+							);
+						}
+					return {image: canvas, rects};
+				}
 				// Cropped axes already include neighboring tiles at the viewport edges.
 				const pattern = contextToDraw.createPattern(
 					canvas,

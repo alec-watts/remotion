@@ -28,6 +28,7 @@ jobs:
           bunx playwright install --with-deps webkit
           mkdir -p clip-results
           bun ./test/run-browser-projects.ts --project webkit || echo 'Collecting full-suite screenshots'
+          cp -R src/test/__screenshots__/native-pixel-failures/webkit clip-results/ || true
           cp .vitest/attachments/src/test/background-clip.test.tsx/*webkit*.png clip-results/ || true
           for f in clip-results/raw*.png;do mv "$f" "clip-results/full-$(basename "$f")";done
           bunx vitest --run --project webkit --maxWorkers=1 src/test/background-clip.test.tsx --update=all
@@ -36,4 +37,4 @@ jobs:
         if: always()
         with:
           name: gradient-clips
-          path: packages/web-renderer/clip-results/*.png
+          path: packages/web-renderer/clip-results/**/*.png

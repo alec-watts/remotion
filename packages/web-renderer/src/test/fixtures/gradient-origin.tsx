@@ -4,25 +4,25 @@ const Component = () => {
 	if (frame === 33) {
 		return (
 			<AbsoluteFill style={{backgroundColor: 'white'}}>
-				{[10.2, 120.7].map((top) => (
+				{[60, 60, 15, 240].map((angle, index) => (
 					<div
-						key={top}
+						key={`${angle}-${index % 2}`}
 						style={{
 							position: 'absolute',
-							top,
-							left: 20,
+							top: index % 2 === 0 ? 10.2 : 120.7,
+							left: index < 2 ? 10 : 190,
 							width: 160,
 							height: 100.75,
 							boxSizing: 'border-box',
 							border: '10px solid transparent',
-							backgroundImage:
-								'linear-gradient(60deg, red, yellow, red, yellow, red)',
+							backgroundImage: `linear-gradient(${angle}deg, red, yellow, red, yellow, red)`,
 						}}
 					/>
 				))}
 			</AbsoluteFill>
 		);
 	}
+
 	// Transparent borders expose the adjacent tile. The tall case also
 	// crosses Chromium's picture tile area limit at 2×.
 	if (frame >= 27) {
