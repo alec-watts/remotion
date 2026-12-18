@@ -8,8 +8,16 @@ import {
 	maskMathExtendedTransparent,
 	maskMathExtendedMultipleTransparent,
 } from './fixtures/mask-image-url-math-size';
-import {maskImageUrlSizing, rasterMask} from './fixtures/mask-image-url-sizing';
-import {captureNativeReference, countNativePixels} from './native-reference';
+import {
+	maskImageUrlSizing,
+	rasterMask,
+	rasterMaskTiles,
+} from './fixtures/mask-image-url-sizing';
+import {
+	captureNativeReference,
+	countNativePixels,
+	compareNativePixels,
+} from './native-reference';
 import {testCompositions, testImage} from './utils';
 
 test('renders raster mask sizing and repeat at scale 2', async () => {
@@ -396,8 +404,6 @@ for (const unsupported of [
 		maskMode: 'luminance',
 		maskImage: 'url("' + rasterMask + '"), linear-gradient(white, transparent)',
 	},
-	{maskRepeat: 'space'},
-	{maskRepeat: 'round'},
 	{maskOrigin: 'content-box'},
 	{maskClip: 'content-box'},
 ]) {
@@ -531,3 +537,24 @@ for (const layered of [false, true]) {
 		},
 	);
 }
+
+test.for([0, 1])(
+	'matches native round and space URL masks at frame %i',
+	async (frame) => {
+		const reference = await captureNativeReference(rasterMaskTiles, frame, {
+			omitBackground: false,
+		});
+		const actual = await (
+			await renderStillOnWeb({
+				composition: rasterMaskTiles,
+				frame,
+				inputProps: {},
+				licenseKey: 'free-license',
+				allowHtmlInCanvas: false,
+			})
+		).blob({format: 'png'});
+		expect(
+			(await compareNativePixels(reference, actual)).mismatchedPixels,
+		).toBe(0);
+	},
+);

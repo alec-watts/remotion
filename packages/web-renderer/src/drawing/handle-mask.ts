@@ -2,7 +2,7 @@ import {getBiggestBoundingClientRect} from '../get-biggest-bounding-client-rect'
 import type {InternalState} from '../internal-state';
 import {getBackgroundImageRect, splitAtTopLevel} from './background-image-rect';
 import {createCssMask} from './css-mask';
-import type {MaskImageInfo} from './mask-image';
+import {type MaskImageInfo, needsCssTiling} from './mask-image';
 import {isWebKit} from './opacity';
 import {getRasterImage} from './raster-image-loader';
 import {createSvgClipMask} from './svg-clip-mask';
@@ -86,7 +86,7 @@ export const handleMask = async ({
 					!maskImageInfo.layers.some(
 						(layer) =>
 							layer?.type === 'luminance-url' ||
-							(layer?.type === 'url' && layer.maskRepeat.includes('space')),
+							(layer?.type === 'url' && needsCssTiling(layer.maskRepeat)),
 					),
 		});
 		if (!mask) throw new Error('Could not create mask group context');
