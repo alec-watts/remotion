@@ -1,12 +1,12 @@
 import {test} from 'vitest';
-import {page} from 'vitest/browser';
+import {page,server} from 'vitest/browser';
 import {renderStillOnWeb} from '../render-still-on-web';
 import '../symbol-dispose';
 import {backgroundClipText} from './fixtures/text/background-clip-text';
 import {testImage} from './utils';
 
 test('should render background-clip: text', async () => {
-	const blob = await (
+	const render = async()=> await (
 		await renderStillOnWeb({
 			licenseKey: 'free-license',
 			composition: backgroundClipText,
@@ -15,7 +15,18 @@ test('should render background-clip: text', async () => {
 		})
 	).blob({format: 'png'});
 
-	await testImage({
+	const blob=await render();
+ const save=async(name,b)=>{
+ let binary='';
+ for(const byte of new Uint8Array(await b.arrayBuffer())) binary+=String.fromCharCode(byte);
+ await server.commands.writeFile('clip-results/raw-'+name+'.png',btoa(binary),'base64');
+ };
+ await save('original',blob);
+ await save('second',await render());
+ await page.viewport(400,700);
+ await save('viewport',await render());
+ await page.viewport(1280,720);
+ await testImage({
 		blob,
 		testId: 'background-clip-text',
 		threshold: 0,

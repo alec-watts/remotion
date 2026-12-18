@@ -29,6 +29,7 @@ jobs:
           mkdir -p clip-results
           bun ./test/run-browser-projects.ts --project webkit || echo 'Collecting full-suite screenshots'
           cp .vitest/attachments/src/test/background-clip.test.tsx/*webkit*.png clip-results/ || true
+          for f in clip-results/raw*.png;do mv "$f" "clip-results/full-$(basename "$f")";done
           bunx vitest --run --project webkit --maxWorkers=1 src/test/background-clip.test.tsx --update=all
           cp src/test/__screenshots__/background-clip.test.tsx/*webkit*.png clip-results/
       - uses: actions/upload-artifact@v4
