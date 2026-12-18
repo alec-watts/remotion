@@ -1,0 +1,46 @@
+name: Verify raster mask tiling
+on:
+  push:
+    branches: [codex/mask-axis-ci-dec17]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install --with-deps firefox webkit
+          for browser in chromium firefox; do
+            bunx vitest --run --maxWorkers=1 -u --project "$browser" src/test/mask-image-url-sizing.test.tsx -t 'renders positioned masks, compositing operators and CSS math sizes' || exit 1
+          done
+          failed=0
+          for browser in chromium webkit firefox; do
+            bunx vitest --run --maxWorkers=1 --project "$browser" src/test/*mask*.test.ts* src/test/*svg*.test.ts* || failed=1
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: axis-snapshots
+          path: packages/web-renderer/src/test/__screenshots__/mask-image-url-sizing.test.tsx/*.png
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: mask-tile-results
+          path: packages/web-renderer/src/test/__screenshots__/native-pixel-failures/

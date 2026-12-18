@@ -539,7 +539,7 @@ for (const layered of [false, true]) {
 }
 
 test.for([0, 1, 2, 3])(
-	'matches native round and space URL masks at frame %i',
+	'matches native single-axis, round and space URL masks at frame %i',
 	async (frame) => {
 		const reference = await captureNativeReference(rasterMaskTiles, frame, {
 			omitBackground: false,
