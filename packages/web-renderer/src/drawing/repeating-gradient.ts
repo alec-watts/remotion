@@ -186,6 +186,7 @@ export const getGradientImage = async ({
 			}
 		}
 	}
+
 	images.set(element, {key, image});
 	return image;
 };
@@ -227,6 +228,7 @@ export const paintGradientTile = (
 				readback.height = 0;
 			}
 		}
+
 		context.drawImage(tile, rect.left, rect.top, rect.width, rect.height);
 		return true;
 	} finally {
