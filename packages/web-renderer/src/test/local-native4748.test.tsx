@@ -36,7 +36,7 @@ const diff = async (a: Blob, b: Blob) =>
 	(await countNativePixels(a, b)).mismatchedPixels;
 test('repeat', async () => {
 	const mode = import.meta.env.VITE_SAMPLE_MODE ?? 'native';
-	for (const composition of mode === 'border'
+	for (const composition of mode.endsWith('2')
 		? [border, grid]
 		: [grid, border]) {
 		const reference = () =>
@@ -52,9 +52,9 @@ test('repeat', async () => {
 				})
 			).blob({format: 'png'});
 		const captures: Blob[] = [];
-		const run = mode.startsWith('native') ? reference : output;
+		const run = (i: number) => (i % 2 === 0 ? reference() : output());
 		for (let i = 0; i < 6; i++) {
-			const image = await run();
+			const image = await run(i);
 			captures.push(image);
 			const reader = new FileReader();
 			reader.readAsDataURL(image);

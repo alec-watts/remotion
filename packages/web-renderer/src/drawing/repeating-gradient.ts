@@ -179,12 +179,32 @@ export const paintGradientTile = (
 		Math.ceil(rect.height * Math.hypot(c, d)),
 	);
 	if (!fitsGradientSurface(width, height)) return false;
-	const tile = new OffscreenCanvas(width, height);
+	const mode = import.meta.env.VITE_SAMPLE_MODE ?? '';
+	const size = mode.includes('big') ? 512 : 0;
+	const tile = mode.includes('html')
+		? document.createElement('canvas')
+		: new OffscreenCanvas(1, 1);
+	tile.width = Math.max(size, width);
+	tile.height = Math.max(size, height);
 	try {
-		const source = tile.getContext('2d');
+		const source = tile.getContext('2d') as
+			| CanvasRenderingContext2D
+			| OffscreenCanvasRenderingContext2D
+			| null;
 		if (!source) return false;
 		source.drawImage(image, 0, 0, width, height);
-		context.drawImage(tile, rect.left, rect.top, rect.width, rect.height);
+		if (mode.includes('flush')) source.getImageData(0, 0, 1, 1);
+		context.drawImage(
+			tile,
+			0,
+			0,
+			width,
+			height,
+			rect.left,
+			rect.top,
+			rect.width,
+			rect.height,
+		);
 		return true;
 	} finally {
 		tile.width = 0;
