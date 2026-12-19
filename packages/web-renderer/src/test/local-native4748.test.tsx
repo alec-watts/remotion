@@ -35,7 +35,7 @@ const grid = makeNativeGrid(
 const diff = async (a: Blob, b: Blob) =>
 	(await countNativePixels(a, b)).mismatchedPixels;
 test('repeat', async () => {
-	const mode = import.meta.env.VITE_SAMPLE_MODE;
+	const mode = import.meta.env.VITE_SAMPLE_MODE ?? 'native';
 	for (const composition of mode === 'border'
 		? [border, grid]
 		: [grid, border]) {
