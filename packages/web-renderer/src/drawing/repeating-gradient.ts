@@ -164,9 +164,9 @@ export const getGradientImage = async ({
 		splitAtTopLevel(backgroundImage, ',').length > 1
 	) {
 		// WebKit on macOS 26 can sample spaced CSS gradients differently on
-		// first paint. Initialize both sampling modes with independent SVG images.
+		// first paint. Complete both paint passes before sampling the shared tile.
 		let child: SVGElement = foreign;
-		for (const willReadFrequently of [false, true]) {
+		for (let pass = 0; pass < 2; pass++) {
 			const group = document.createElementNS(ns, 'g');
 			group.appendChild(child);
 			svg.appendChild(group);
@@ -177,7 +177,7 @@ export const getGradientImage = async ({
 			if (!frame) return image;
 			const tile = new OffscreenCanvas(w, h);
 			try {
-				const ctx = tile.getContext('2d', {willReadFrequently});
+				const ctx = tile.getContext('2d');
 				if (!ctx) return image;
 				ctx.drawImage(frame, 0, 0);
 				ctx.getImageData(0, 0, 1, 1);
