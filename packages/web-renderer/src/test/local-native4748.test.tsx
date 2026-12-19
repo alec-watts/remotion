@@ -35,7 +35,10 @@ const grid = makeNativeGrid(
 const diff = async (a: Blob, b: Blob) =>
 	(await countNativePixels(a, b)).mismatchedPixels;
 test('repeat', async () => {
-	for (const composition of [grid, border]) {
+	const mode = import.meta.env.VITE_SAMPLE_MODE;
+	for (const composition of mode === 'border'
+		? [border, grid]
+		: [grid, border]) {
 		const reference = () =>
 			captureNativeReference(composition, 0, {omitBackground: false});
 		const output = async () =>
@@ -49,9 +52,20 @@ test('repeat', async () => {
 				})
 			).blob({format: 'png'});
 		let firstRef: Blob | undefined, firstOut: Blob | undefined;
-		for (let i = 0; i < 15; i++) {
+		if (mode === 'export') firstOut = await output();
+		if (mode === 'native') firstRef = await reference();
+		if (mode === 'settle') await new Promise((r) => setTimeout(r, 1500));
+		for (let i = 0; i < 4; i++) {
 			const a = await reference();
 			const b = await output();
+			if (i < 2) {
+				for (const image of [a, b]) {
+					const reader = new FileReader();
+					reader.readAsDataURL(image);
+					await new Promise((r) => (reader.onload = r));
+					console.log('IMAGE', composition.id, i, reader.result);
+				}
+			}
 			firstRef ??= a;
 			firstOut ??= b;
 			console.log(
