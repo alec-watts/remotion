@@ -56,6 +56,14 @@ export const captureNativeReference = async (
 	}
 
 	const host = document.createElement('div');
+	const layer = import.meta.env.VITE_SAMPLE_MODE;
+	if (layer === 'translate') host.style.transform = 'translateZ(0)';
+	if (layer === 'isolate') host.style.isolation = 'isolate';
+	if (layer === 'opacity') host.style.willChange = 'opacity';
+	if (layer === 'contain') host.style.contain = 'paint';
+	if (layer === 'filter') host.style.filter = 'opacity(1)';
+	if (layer === 'backface') host.style.backfaceVisibility = 'hidden';
+
 	host.dataset.testid = `${fixture.id}-native-${frame}`;
 	Object.assign(host.style, {
 		width: `${fixture.width}px`,
