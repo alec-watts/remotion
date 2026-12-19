@@ -157,6 +157,7 @@ export const getGradientImage = async ({
 	let under: HTMLImageElement | null = null;
 	if (
 		probe &&
+		!probe.startsWith('single') &&
 		layers.length === 2 &&
 		geometry.backgroundRepeat.includes('space')
 	) {
@@ -351,7 +352,7 @@ export const paintGradientTile = (
 				dst.fillRect(0, 0, width, height);
 			} else {
 				dst.fillRect(0, 0, width, height);
-				dst.drawImage(inputs[0], 0, 0);
+				dst.drawImage(probe.includes('both') ? lower : inputs[0], 0, 0);
 				if (probe.includes('atop'))
 					dst.globalCompositeOperation = 'source-atop';
 				if (probe.includes('pattern')) {
@@ -360,6 +361,14 @@ export const paintGradientTile = (
 				} else if (probe.includes('direct')) dst.drawImage(image, 0, 0);
 				else dst.drawImage(inputs[1], 0, 0);
 			}
+			source.drawImage(dst.canvas, 0, 0);
+		}
+		if (probe?.startsWith('single')) {
+			const dst = new OffscreenCanvas(width, height).getContext('2d', {
+				willReadFrequently: true,
+			})!;
+			dst.drawImage(image, 0, 0, width, height);
+			source.clearRect(0, 0, width, height);
 			source.drawImage(dst.canvas, 0, 0);
 		}
 		if (mode.includes('flush')) source.getImageData(0, 0, 1, 1);

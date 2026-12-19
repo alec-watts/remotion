@@ -167,6 +167,16 @@ export const captureNativeReference = async (
 			if (resources.error !== null) throw resources.error;
 		} while (isPending());
 
+		if (layer?.startsWith('wait'))
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		if (layer?.startsWith('paint')) {
+			host.style.visibility = 'hidden';
+			await nextReadyFrame();
+			await nextReadyFrame();
+			host.style.visibility = '';
+			await nextReadyFrame();
+			await nextReadyFrame();
+		}
 		// `save: false` skips writing the PNG to disk. Vitest 5.0.3 then resolves
 		// to the base64 string even though its types still declare {path, base64}.
 		const screenshot: string | {base64: string} = await page

@@ -52,27 +52,20 @@ test('repeat', async () => {
 				})
 			).blob({format: 'png'});
 		if (composition === border) continue;
+		(window as any).layerProbe = 'ctx-read-direct';
+		const first = mode.startsWith('output') ? await output() : null;
 		const refs = [await reference(), await reference(), await reference()];
 		console.log(
 			'CHECK native',
+			first ? await diff(first, refs[0]) : -1,
 			await diff(refs[0], refs[1]),
 			await diff(refs[1], refs[2]),
 		);
 		for (const probe of [
 			'',
-			'ctx-read',
-			'ctx-read-opaque',
-			'ctx-read-html',
-			'ctx-read-html-opaque',
-			'ctx-read-atop',
-			'ctx-atop',
-			'ctx-reverse',
-			'ctx-read-reverse',
-			'ctx-read-pattern',
-			'ctx-pattern',
-			'ctx-read-data',
+			'single',
 			'ctx-read-direct',
-			'ctx-read-html-direct',
+			'ctx-read-both-direct',
 		]) {
 			(window as any).layerProbe = probe;
 			const actual = await output();
