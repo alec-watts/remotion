@@ -239,6 +239,8 @@ export const getGradientImage = async ({
 			Object.assign(box.style, paint);
 		} else if (probe.includes('clone')) {
 			const painted = draw(await make(1), false);
+			if (probe.includes('sync'))
+				painted.getContext('2d')!.getImageData(0, 0, 1, 1);
 			if (probe.includes('copy')) (await createImageBitmap(painted)).close();
 			if (probe.includes('encode')) await painted.convertToBlob();
 			if (probe.includes('decode')) await image.decode();
@@ -424,6 +426,16 @@ export const paintGradientTile = (
 			dst.drawImage(image, 0, 0, width, height);
 			source.clearRect(0, 0, width, height);
 			source.drawImage(dst.canvas, 0, 0);
+			if (probe.includes('short')) {
+				context.drawImage(
+					dst.canvas,
+					rect.left,
+					rect.top,
+					rect.width,
+					rect.height,
+				);
+				return true;
+			}
 		}
 		if (mode.includes('flush')) source.getImageData(0, 0, 1, 1);
 		context.drawImage(

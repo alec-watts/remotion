@@ -54,9 +54,9 @@ test('repeat', async () => {
 		if (composition === border) continue;
 		const probe = mode.slice(0, -1);
 		(window as any).layerProbe = probe;
+		const before = probe.includes('native') ? await reference() : null;
 		const first = await output();
-
-		const ref = await reference();
+		const ref = before ?? (await reference());
 		const second = await output();
 		const next = await reference();
 		console.log(
