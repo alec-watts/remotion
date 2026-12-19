@@ -35,6 +35,7 @@ export const needsGradientGroup = (element: Node, style: CSSStyleDeclaration) =>
 	(needsGradientImage(style.backgroundImage) ||
 		style.backgroundImage.startsWith('radial-gradient('));
 
+const spacedLayers = new WeakSet<HTMLImageElement>();
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Delegate tile painting to CSS, including negative stops, transparent
@@ -157,6 +158,34 @@ export const getGradientImage = async ({
 		() => null,
 	);
 	if (!image) return null;
+	if (
+		webkit &&
+		geometry.backgroundRepeat.includes('space') &&
+		splitAtTopLevel(backgroundImage, ',').length > 1
+	) {
+		// WebKit caches the first rasterization of a spaced tile. Prime the CSS
+		// gradient cache on an independent surface before sampling the stack.
+		const group = document.createElementNS(ns, 'g');
+		group.appendChild(foreign);
+		svg.appendChild(group);
+		const copy = await turnSvgIntoDrawable(svg, new Set(), null).catch(
+			() => null,
+		);
+		if (copy) {
+			const tile = new OffscreenCanvas(w, h);
+			try {
+				const ctx = tile.getContext('2d');
+				if (ctx) {
+					ctx.drawImage(copy, 0, 0);
+					ctx.getImageData(0, 0, 1, 1);
+					spacedLayers.add(image);
+				}
+			} finally {
+				tile.width = 0;
+				tile.height = 0;
+			}
+		}
+	}
 	images.set(element, {key, image});
 	return image;
 };
@@ -184,6 +213,20 @@ export const paintGradientTile = (
 		const source = tile.getContext('2d');
 		if (!source) return false;
 		source.drawImage(image, 0, 0, width, height);
+		if (spacedLayers.has(image)) {
+			const readback = new OffscreenCanvas(width, height);
+			try {
+				const ctx = readback.getContext('2d', {willReadFrequently: true});
+				if (ctx) {
+					ctx.drawImage(image, 0, 0, width, height);
+					source.clearRect(0, 0, width, height);
+					source.drawImage(readback, 0, 0);
+				}
+			} finally {
+				readback.width = 0;
+				readback.height = 0;
+			}
+		}
 		context.drawImage(tile, rect.left, rect.top, rect.width, rect.height);
 		return true;
 	} finally {

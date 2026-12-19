@@ -1,0 +1,35 @@
+name: Capture gradient sampling differences on macOS 26
+on:
+  push:
+    branches: [codex/spaced-ci-dec19]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install webkit
+          mkdir -p gradient-results
+          status=0
+          for i in {1..8}; do
+            bunx vitest --run --maxWorkers=1 --project webkit src/test/repeating-gradients.test.tsx -t "aligns HTML" || status=1
+          done
+          bunx vitest --run --maxWorkers=1 --project webkit src/test/repeating-gradients.test.tsx src/test/gradient-origin.test.tsx || status=1
+          exit "$status"
