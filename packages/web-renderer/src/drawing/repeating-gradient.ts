@@ -149,97 +149,42 @@ export const getGradientImage = async ({
 	foreign.setAttribute('height', String(height));
 	const box = document.createElement('div');
 	Object.assign(box.style, paint);
-	if (style.backgroundRepeat.includes('space')) {
-		const mode = (window as any).probe ?? 'baseline';
-		svg.setAttribute('data-probe', mode);
-		const [xm, ym] = mode.split(':');
-		const make = (deg: number, m: string) => {
-			const normal = 'white 0 3px,transparent 3px 12px';
-			const rev = 'transparent 0 3px,white 3px 6px,transparent 6px 12px';
-			const suffix = Array.from(
-				{length: 5},
-				(_, i) =>
-					'white ' +
-					i * 12 +
-					'px ' +
-					(i * 12 + 3) +
-					'px,transparent ' +
-					(i * 12 + 3) +
-					'px ' +
-					(i * 12 + 12) +
-					'px',
-			).join(',');
-			if (m === 'explicit')
-				return 'linear-gradient(' + deg + 'deg,' + suffix + ')';
-			if (m === 'reverse')
-				return 'repeating-linear-gradient(' + (deg + 180) + 'deg,' + rev + ')';
-			if (m === 'shift')
-				return (
-					'repeating-linear-gradient(' +
-					deg +
-					'deg,white -12px -9px,transparent -9px 0px)'
-				);
-			if (m === 'double')
-				return (
-					'repeating-linear-gradient(' +
-					deg +
-					'deg,' +
-					normal +
-					',white 12px 15px,transparent 15px 24px)'
-				);
-			if (m === 'extend')
-				return (
-					'linear-gradient(' + deg + 'deg,transparent -9px 0px,' + suffix + ')'
-				);
-			if (m === 'percent')
-				return (
-					'repeating-linear-gradient(' +
-					deg +
-					'deg,white 0 5.55555555556%,transparent 5.55555555556% 22.22222222222%)'
-				);
-			if (m === 'reverse-explicit')
-				return (
-					'linear-gradient(' +
-					(deg + 180) +
-					'deg,' +
-					Array.from(
-						{length: 5},
-						(_, i) =>
-							'transparent ' +
-							i * 12 +
-							'px ' +
-							(i * 12 + 3) +
-							'px,white ' +
-							(i * 12 + 3) +
-							'px ' +
-							(i * 12 + 6) +
-							'px',
-					).join(',') +
-					',transparent 54px)'
-				);
-			return 'repeating-linear-gradient(' + deg + 'deg,' + normal + ')';
-		};
-		box.style.backgroundImage = make(90, xm) + ',' + make(0, ym);
-		if (xm === 'flip' || ym === 'flip') {
-			const child = box.cloneNode(true) as HTMLElement;
-			box.style.backgroundImage = 'none';
-			child.style.backgroundColor = 'transparent';
-			child.style.height = '54px';
-			child.style.top = '2px';
-			child.style.backgroundPosition = '0 0';
-			child.style.transform =
-				'scale(' +
-				(xm === 'flip' ? -1 : 1) +
-				',' +
-				(ym === 'flip' ? -1 : 1) +
-				')';
-			child.style.backgroundImage =
-				(xm === 'flip' ? make(90, 'reverse') : make(90, xm)) +
-				',' +
-				(ym === 'flip' ? make(0, 'reverse') : make(0, ym));
-			box.append(child);
-		}
+	const params = (window as any).expandedStops;
+	if (params && geometry.backgroundRepeat.includes('space')) {
+		const {size, period, span, color, mode} = params;
+		const repeat = Math.ceil(size / period);
+		const start =
+			mode === 'previous'
+				? 'transparent ' + (span - period) + 'px 0px,'
+				: mode === 'full'
+					? color +
+						' ' +
+						-period +
+						'px ' +
+						(span - period) +
+						'px, transparent ' +
+						(span - period) +
+						'px 0px,'
+					: '';
+		const stops = Array.from(
+			{length: repeat},
+			(_, i) =>
+				color +
+				' ' +
+				i * period +
+				'px ' +
+				(i * period + span) +
+				'px,transparent ' +
+				(i * period + span) +
+				'px ' +
+				(i * period + period) +
+				'px',
+		).join(',');
+		box.style.backgroundImage = [90, 0]
+			.map((deg) => 'linear-gradient(' + deg + 'deg,' + start + stops + ')')
+			.join(',');
 	}
+
 	foreign.appendChild(box);
 	svg.appendChild(foreign);
 	// A page may block data images. Leave the canvas fallback available
@@ -270,71 +215,11 @@ export const paintGradientTile = (
 		Math.ceil(rect.height * Math.hypot(c, d)),
 	);
 	if (!fitsGradientSurface(width, height)) return false;
-	const mode = (window as any).probe;
-	if (mode === 'direct') {
-		context.drawImage(image, rect.left, rect.top, rect.width, rect.height);
-		return true;
-	}
-
-	if (mode.startsWith('pad')) {
-		const [, x, y, w, h] = mode.split('-').map(Number);
-		const surface = new OffscreenCanvas(w, h);
-		const dst = surface.getContext('2d')!;
-		dst.drawImage(image, x, y, width, height);
-		context.drawImage(
-			surface,
-			x,
-			y,
-			width,
-			height,
-			rect.left,
-			rect.top,
-			rect.width,
-			rect.height,
-		);
-		return true;
-	}
-
-	const tile =
-		mode === 'dom' || mode === 'dom-read'
-			? document.createElement('canvas')
-			: new OffscreenCanvas(width, height);
-	tile.width = width;
-	tile.height = height;
+	const tile = new OffscreenCanvas(width, height);
 	try {
-		const source = tile.getContext('2d', {
-			willReadFrequently: mode === 'read' || mode === 'dom-read',
-			alpha: mode !== 'opaque',
-			colorSpace: mode === 'p3' ? 'display-p3' : 'srgb',
-		});
+		const source = tile.getContext('2d');
 		if (!source) return false;
-		if (mode === 'nosmooth') source.imageSmoothingEnabled = false;
-		if (mode === 'copy') source.globalCompositeOperation = 'copy';
-		if (mode === 'seed') {
-			source.fillStyle = 'white';
-			source.fillRect(0, 0, width, height);
-		}
-
 		source.drawImage(image, 0, 0, width, height);
-		if (mode === 'readback') source.getImageData(0, 0, width, height);
-		if (mode === 'put') {
-			context.putImageData(
-				source.getImageData(0, 0, width, height),
-				rect.left,
-				rect.top,
-			);
-			return true;
-		}
-
-		if (mode === 'bitmap') {
-			context.drawImage(
-				(tile as OffscreenCanvas).transferToImageBitmap(),
-				rect.left,
-				rect.top,
-			);
-			return true;
-		}
-
 		context.drawImage(tile, rect.left, rect.top, rect.width, rect.height);
 		return true;
 	} finally {
