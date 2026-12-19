@@ -28,7 +28,7 @@ jobs:
           bunx playwright install webkit
           mkdir -p gradient-results
           status=0
-          for i in ENNEN ENNEN NNEEN NNEEN EENNN EENNN ENNEN; do
+          for i in ENNEN ENNEN EENNN NNEEN; do
             VITE_CAPTURE_ORDER=$i bunx vitest --run --maxWorkers=1 --project webkit src/test/repeating-gradients.test.tsx -t "aligns HTML" || status=1
           done
           bunx vitest --run --maxWorkers=1 --project webkit src/test/repeating-gradients.test.tsx src/test/gradient-origin.test.tsx || status=1

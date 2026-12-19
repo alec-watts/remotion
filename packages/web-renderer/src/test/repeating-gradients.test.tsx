@@ -63,6 +63,17 @@ test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', 
 		times.push(Math.round(performance.now() - start));
 	}
 	const counts = [];
+	for (const sample of samples) {
+		const image = await createImageBitmap(sample);
+		const ctx = new OffscreenCanvas(162, 102).getContext('2d')!;
+		ctx.drawImage(image, -186, -126);
+		const data = ctx.getImageData(0, 0, 162, 102).data;
+		console.log(
+			'FINALHASH',
+			data.reduce((x, y) => (Math.imul(x, 31) + y) >>> 0, 0),
+		);
+		image.close();
+	}
 	for (const sample of samples)
 		counts.push(
 			(await countNativePixels(samples.at(-1)!, sample)).mismatchedPixels,

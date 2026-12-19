@@ -165,26 +165,30 @@ export const getGradientImage = async ({
 	) {
 		// WebKit caches the first rasterization of a spaced tile. Prime the CSS
 		// gradient cache on an independent surface before sampling the stack.
-		const group = document.createElementNS(ns, 'g');
-		group.appendChild(foreign);
-		svg.appendChild(group);
-		const copy = await turnSvgIntoDrawable(svg, new Set(), null).catch(
-			() => null,
-		);
-		if (copy) {
+		const signatures = [];
+		let last = '';
+		for (let k = 0; k < 5; k++) {
+			const group = document.createElementNS(ns, 'g');
+			group.appendChild(svg.lastChild!);
+			svg.appendChild(group);
+			const frame = await turnSvgIntoDrawable(svg, new Set(), null);
 			const tile = new OffscreenCanvas(w, h);
-			try {
-				const ctx = tile.getContext('2d');
-				if (ctx) {
-					ctx.drawImage(copy, 0, 0);
-					await image.decode();
-					spacedLayers.add(image);
-				}
-			} finally {
-				tile.width = 0;
-				tile.height = 0;
-			}
+			const readback = new OffscreenCanvas(w, h);
+			const a = tile.getContext('2d')!;
+			const r = readback.getContext('2d', {willReadFrequently: true})!;
+			a.drawImage(frame, 0, 0);
+			r.drawImage(frame, 0, 0);
+			const hash = (ctx: OffscreenCanvasRenderingContext2D) =>
+				ctx
+					.getImageData(0, 0, w, h)
+					.data.reduce((x, y) => (Math.imul(x, 31) + y) >>> 0, 0);
+			const row = hash(a) + '/' + hash(r);
+			signatures.push(row);
+			last = row;
+			tile.width = readback.width = 0;
 		}
+		console.log('STEPS', signatures.join(' '));
+		spacedLayers.add(image);
 	}
 
 	images.set(element, {key, image});
