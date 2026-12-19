@@ -201,6 +201,38 @@ export const getGradientImage = async ({
 		() => null,
 	);
 	if (!image) return null;
+	if (
+		probe?.startsWith('single') &&
+		layers.length === 2 &&
+		geometry.backgroundRepeat.includes('space')
+	) {
+		const make = async (n: number) => {
+			box.setAttribute('data-pass', String(n));
+			return turnSvgIntoDrawable(svg, new Set(), null);
+		};
+		const draw = (layer: HTMLImageElement, read: boolean) => {
+			const c = new OffscreenCanvas(w, h).getContext('2d', {
+				willReadFrequently: read,
+			})!;
+			c.drawImage(layer, 0, 0);
+			if (probe.includes('flush')) c.getImageData(0, 0, 1, 1);
+		};
+		if (probe.includes('layer')) {
+			for (const [i, layer] of layers.entries()) {
+				box.style.backgroundImage = layer;
+				box.style.backgroundColor = 'transparent';
+				draw(await make(i), false);
+			}
+			Object.assign(box.style, paint);
+		} else if (probe.includes('clone')) draw(await make(1), false);
+		else if (probe.includes('bitmap')) (await createImageBitmap(image)).close();
+		else if (probe.includes('repeat')) {
+			draw(image, false);
+			draw(image, false);
+		}
+		if (probe.includes('raf'))
+			await new Promise((r) => requestAnimationFrame(r));
+	}
 	if (under) underlays.set(image, under);
 	images.set(element, {key, image});
 	return image;
@@ -365,7 +397,7 @@ export const paintGradientTile = (
 			}
 			source.drawImage(dst.canvas, 0, 0);
 		}
-		if (probe === 'single' || probe === 'singleFlush') {
+		if (probe?.startsWith('single') && !probe.includes('gpu')) {
 			const dst = new OffscreenCanvas(width, height).getContext('2d', {
 				willReadFrequently: true,
 			})!;

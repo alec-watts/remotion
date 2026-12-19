@@ -55,6 +55,9 @@ test('repeat', async () => {
 		const probe = mode.slice(0, -1);
 		(window as any).layerProbe = probe;
 		const first = await output();
+		(window as any).layerProbe = '';
+		const base = await output();
+		(window as any).layerProbe = probe;
 		const ref = await reference();
 		const second = await output();
 		const next = await reference();
@@ -65,6 +68,7 @@ test('repeat', async () => {
 			await diff(second, next),
 			await diff(first, second),
 			await diff(ref, next),
+			await diff(base, next),
 		);
 	}
 }, 60000);
