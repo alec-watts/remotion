@@ -825,7 +825,33 @@ const internalRenderMediaOnWeb = async <
 				);
 				encodingPromises.push(encodeReadyAudio());
 
-				await Promise.all(encodingPromises);
+				const trace = (step: string) =>
+					console.log(
+						'MEDIA_ENCODE',
+						composition.id,
+						frame,
+						step,
+						Math.round(performance.now()),
+					);
+				const pending = setTimeout(() => trace('still pending'), 5000);
+				try {
+					await Promise.all(
+						encodingPromises.map(async (promise, index) => {
+							const kind =
+								index === encodingPromises.length - 1 ? 'audio' : 'video';
+							try {
+								await promise;
+								trace(kind + ' added');
+							} catch (error) {
+								trace(kind + ' rejected');
+								throw error;
+							}
+						}),
+					);
+				} finally {
+					clearTimeout(pending);
+				}
+				trace('both added');
 				internalState.addAddSampleTime(performance.now() - addSampleStart);
 
 				progress.encodedFrames++;
@@ -840,6 +866,7 @@ const internalRenderMediaOnWeb = async <
 				}
 
 				await waitForPageResponsiveness();
+				trace('frame done');
 			} finally {
 				frameToEncode?.close();
 				if (layerCanvas) {
