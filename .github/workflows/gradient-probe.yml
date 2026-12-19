@@ -25,22 +25,15 @@ jobs:
       - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
       - working-directory: packages/web-renderer
         run: |
-          bunx playwright install webkit chromium
-          file=src/test/repeating-gradients.test.tsx
+          bunx playwright install firefox chromium
           mkdir -p gradient-results
-          bunx vitest --run --maxWorkers=1 --project chromium "$file" -t 'renders repeating gradients and radial origins' || echo 'Inspect screenshot attachments'
-          find .vitest/attachments -name '*tiles*.png' -exec cp {} gradient-results/ \; || true
-          cp src/test/__screenshots__/repeating-gradients.test.tsx/*tiles*chromium-darwin.png gradient-results/
-          for mode in base readback origin direct pixelated; do
-            echo "Testing $mode"
-            VITE_GRADIENT_MODE="$mode" bunx vitest --run --maxWorkers=1 --project webkit "$file" -t 'aligns HTML and SVG|gradient groups preserve' || echo "Inspect $mode pixels"
-            if test -d src/test/__screenshots__/native-pixel-failures; then
-              mv src/test/__screenshots__/native-pixel-failures "gradient-results/$mode"
-            fi
-          done
+          bun test/browser-info.ts
+          bunx vitest --run --maxWorkers=1 --project chromium src/test/local-native4748.test.tsx > gradient-results/captures.log
+          grep 'CHECK' gradient-results/captures.log
+          bunx vitest --run --maxWorkers=1 --project firefox src/test/issue-10676-svg-gradient-stroke.test.tsx
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gradient-samples
+          name: native-gradients
           path: packages/web-renderer/gradient-results
           retention-days: 3
