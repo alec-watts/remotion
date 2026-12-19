@@ -1,38 +1,67 @@
 import {test} from 'vitest';
 import '../symbol-dispose';
 import {renderStillOnWeb} from '../render-still-on-web';
-import {radialOrigin} from './fixtures/radial-origin';
+import {makeNativeGrid} from './expect-native-pixels';
 import {repeatingGradients} from './fixtures/repeating-gradients';
 import {captureNativeReference, countNativePixels} from './native-reference';
-test('all', async () => {
-	for (const composition of [repeatingGradients, radialOrigin]) {
-		for (const frame of composition === radialOrigin
-			? [0, 1, 2, 3]
-			: [1, 2, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20]) {
-			const ref = await captureNativeReference(composition, frame, {
-				omitBackground: false,
-			});
-			const actual = await (
+
+const border = {
+	...repeatingGradients,
+	id: 'border',
+	width: 144,
+	height: 124,
+	component: () => (
+		<div style={{position: 'absolute', inset: 0, backgroundColor: 'white'}}>
+			<div
+				style={{
+					width: 120,
+					height: 100,
+					filter: 'opacity(0.5)',
+					backgroundImage:
+						'repeating-linear-gradient(90deg,red 0 20px,blue 20px 40px)',
+					border: '10px solid lime',
+				}}
+			/>
+		</div>
+	),
+};
+const grid = makeNativeGrid(
+	{
+		columns: 3,
+		cases: [0, 3, 9].map((frame) => ({composition: repeatingGradients, frame})),
+	},
+	'white',
+);
+const diff = async (a: Blob, b: Blob) =>
+	(await countNativePixels(a, b)).mismatchedPixels;
+test('repeat', async () => {
+	for (const composition of [grid, border]) {
+		const reference = () =>
+			captureNativeReference(composition, 0, {omitBackground: false});
+		const output = async () =>
+			(
 				await renderStillOnWeb({
 					composition,
-					frame,
-					licenseKey: 'free-license',
+					frame: 0,
 					inputProps: {},
+					licenseKey: 'free-license',
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
+		let firstRef: Blob | undefined, firstOut: Blob | undefined;
+		for (let i = 0; i < 15; i++) {
+			const a = await reference();
+			const b = await output();
+			firstRef ??= a;
+			firstOut ??= b;
 			console.log(
 				'CHECK',
 				composition.id,
-				frame,
-				(await countNativePixels(ref, actual)).mismatchedPixels,
+				i,
+				await diff(firstRef, a),
+				await diff(firstOut, b),
+				await diff(a, b),
 			);
-			for (const blob of [ref, actual]) {
-				const r = new FileReader();
-				r.readAsDataURL(blob);
-				await new Promise((resolve) => (r.onload = resolve));
-				console.log('SAMPLE', r.result);
-			}
 		}
 	}
 }, 60000);

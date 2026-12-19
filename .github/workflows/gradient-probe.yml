@@ -25,12 +25,12 @@ jobs:
       - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
       - working-directory: packages/web-renderer
         run: |
-          bunx playwright install firefox chromium
+          bunx playwright install webkit
           mkdir -p gradient-results
-          bun test/browser-info.ts
-          bunx vitest --run --maxWorkers=1 --project chromium src/test/local-native4748.test.tsx > gradient-results/captures.log
-          grep 'CHECK' gradient-results/captures.log
-          bunx vitest --run --maxWorkers=1 --project firefox src/test/issue-10676-svg-gradient-stroke.test.tsx
+          for i in 1 2 3 4; do
+            bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > gradient-results/sequence-$i.log
+            grep CHECK gradient-results/sequence-$i.log
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

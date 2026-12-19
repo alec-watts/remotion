@@ -97,11 +97,9 @@ export const getGradientImage = async ({
 		top: (layout ? layout.top - (webkit ? rect.top : 0) : top) / zoom + 'px',
 		// Adjacent tiles need hard seams. Spaced tiles have real gaps, so
 		// preserve the author's sampling of fractional tile sizes.
-		imageRendering:
-			import.meta.env.VITE_GRADIENT_MODE !== 'pixelated' &&
-			geometry.backgroundRepeat.includes('space')
-				? style.imageRendering
-				: 'pixelated',
+		imageRendering: geometry.backgroundRepeat.includes('space')
+			? style.imageRendering
+			: 'pixelated',
 		width: (layout?.width ?? width) / zoom + 'px',
 		height: (layout?.height ?? height) / zoom + 'px',
 		boxSizing: 'border-box',
@@ -204,22 +202,6 @@ export const drawGradientImage = (
 	style: CSSStyleDeclaration,
 ) => {
 	if (isWebKit(navigator.userAgent)) {
-		const mode = import.meta.env.VITE_GRADIENT_MODE;
-		if (mode === 'readback' || mode === 'origin') {
-			if (
-				drawImageThroughReadbackCanvas({
-					context,
-					drawable,
-					fitted: rect,
-					preserveOrigin: mode === 'origin',
-				})
-			)
-				return;
-		}
-		if (mode === 'direct') {
-			context.drawImage(drawable, rect.left, rect.top, rect.width, rect.height);
-			return;
-		}
 		const insetTile =
 			(style.backgroundOrigin !== 'border-box' &&
 				style.borderWidth !== '0px') ||
