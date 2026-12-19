@@ -19,11 +19,7 @@ import {
 	filteredCaption,
 	repeatingGradients,
 } from './fixtures/repeating-gradients';
-import {
-	captureNativeReference,
-	countNativePixels,
-	compareNativePixels,
-} from './native-reference';
+import {captureNativeReference, compareNativePixels} from './native-reference';
 import {testCompositions} from './utils';
 
 test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', async (t) => {
@@ -53,39 +49,17 @@ test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', 
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-	const reference = () =>
-		captureNativeReference(composition, 0, {omitBackground: false});
-	const samples: Blob[] = [];
-	const times = [];
-	for (const op of import.meta.env.VITE_CAPTURE_ORDER ?? 'ENEN') {
-		const start = performance.now();
-		samples.push(await (op === 'N' ? reference() : render()));
-		times.push(Math.round(performance.now() - start));
-	}
-	const counts = [];
-	for (const sample of samples) {
-		const image = await createImageBitmap(sample);
-		const ctx = new OffscreenCanvas(162, 102).getContext('2d')!;
-		ctx.drawImage(image, -186, -126);
-		const data = ctx.getImageData(0, 0, 162, 102).data;
-		console.log(
-			'FINALHASH',
-			data.reduce((x, y) => (Math.imul(x, 31) + y) >>> 0, 0),
-		);
-		image.close();
-	}
-	for (const sample of samples)
-		counts.push(
-			(await countNativePixels(samples.at(-1)!, sample)).mismatchedPixels,
-		);
-	console.log(
-		'COLD',
-		import.meta.env.VITE_CAPTURE_ORDER,
-		times.join(','),
-		counts.join(','),
-	);
-	for (const sample of samples.slice(0, -1))
-		await expectExactPixels(composition, samples.at(-1)!, sample);
+	const first = await render();
+	const reference = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	const second = await render();
+	const next = await captureNativeReference(composition, 0, {
+		omitBackground: false,
+	});
+	await expectExactPixels(composition, reference, first);
+	await expectExactPixels(composition, reference, second);
+	await expectExactPixels(composition, reference, next);
 });
 
 const svgLayerCases = (url: string, missing: string) =>

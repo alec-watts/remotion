@@ -163,29 +163,30 @@ export const getGradientImage = async ({
 		geometry.backgroundRepeat.includes('space') &&
 		splitAtTopLevel(backgroundImage, ',').length > 1
 	) {
-		// WebKit caches the first rasterization of a spaced tile. Prime the CSS
-		// gradient cache on an independent surface before sampling the stack.
-		const signatures = [];
-		for (let k = 0; k < 5; k++) {
+		// WebKit on macOS 26 can sample spaced CSS gradients differently on
+		// first paint. Initialize both sampling modes with independent SVG images.
+		let child: SVGElement = foreign;
+		for (const willReadFrequently of [false, true]) {
 			const group = document.createElementNS(ns, 'g');
-			group.appendChild(svg.lastChild!);
+			group.appendChild(child);
 			svg.appendChild(group);
-			const frame = await turnSvgIntoDrawable(svg, new Set(), null);
+			child = group;
+			const frame = await turnSvgIntoDrawable(svg, new Set(), null).catch(
+				() => null,
+			);
+			if (!frame) return image;
 			const tile = new OffscreenCanvas(w, h);
-			const readback = new OffscreenCanvas(w, h);
-			const a = tile.getContext('2d')!;
-			const r = readback.getContext('2d', {willReadFrequently: true})!;
-			a.drawImage(frame, 0, 0);
-			r.drawImage(frame, 0, 0);
-			const hash = (ctx: OffscreenCanvasRenderingContext2D) =>
-				ctx
-					.getImageData(0, 0, w, h)
-					.data.reduce((x, y) => (Math.imul(x, 31) + y) >>> 0, 0);
-			const row = hash(a) + '/' + hash(r);
-			signatures.push(row);
-			tile.width = readback.width = 0;
+			try {
+				const ctx = tile.getContext('2d', {willReadFrequently});
+				if (!ctx) return image;
+				ctx.drawImage(frame, 0, 0);
+				ctx.getImageData(0, 0, 1, 1);
+			} finally {
+				tile.width = 0;
+				tile.height = 0;
+			}
 		}
-		console.log('STEPS', signatures.join(' '));
+
 		spacedLayers.add(image);
 	}
 
