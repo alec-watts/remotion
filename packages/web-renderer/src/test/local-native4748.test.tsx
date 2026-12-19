@@ -51,21 +51,32 @@ test('repeat', async () => {
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
-		const captures: Blob[] = [];
-		const run = (i: number) => (i % 2 === 0 ? reference() : output());
-		for (let i = 0; i < 6; i++) {
-			const image = await run(i);
-			captures.push(image);
-			const reader = new FileReader();
-			reader.readAsDataURL(image);
-			await new Promise((r) => (reader.onload = r));
-			console.log('IMAGE', composition.id, i, reader.result);
+		if (composition === border) continue;
+		const refs = [await reference(), await reference(), await reference()];
+		console.log(
+			'CHECK native',
+			await diff(refs[0], refs[1]),
+			await diff(refs[1], refs[2]),
+		);
+		for (const probe of [
+			'',
+			'stack',
+			'isolated',
+			'separate',
+			'composite',
+			'opaque',
+			'split',
+			'direct',
+			'readback',
+		]) {
+			(window as any).layerProbe = probe;
+			const actual = await output();
 			console.log(
 				'CHECK',
-				composition.id,
-				i,
-				await diff(captures[0], image),
-				await diff(captures[Math.max(0, i - 1)], image),
+				probe || 'base',
+				await diff(refs[0], actual),
+				await diff(refs[1], actual),
+				await diff(refs[2], actual),
 			);
 		}
 	}

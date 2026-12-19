@@ -35,6 +35,7 @@ export const needsGradientGroup = (element: Node, style: CSSStyleDeclaration) =>
 	(needsGradientImage(style.backgroundImage) ||
 		style.backgroundImage.startsWith('radial-gradient('));
 
+const underlays = new WeakMap<HTMLImageElement, HTMLImageElement>();
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
 // Delegate tile painting to CSS, including negative stops, transparent
@@ -151,12 +152,38 @@ export const getGradientImage = async ({
 	Object.assign(box.style, paint);
 	foreign.appendChild(box);
 	svg.appendChild(foreign);
+	const probe = (window as any).layerProbe;
+	const layers = splitAtTopLevel(backgroundImage, ',');
+	let under: HTMLImageElement | null = null;
+	if (
+		probe &&
+		layers.length === 2 &&
+		geometry.backgroundRepeat.includes('space')
+	) {
+		const lower = box.cloneNode(false) as HTMLDivElement;
+		lower.style.backgroundImage = layers[1];
+		box.style.backgroundImage = layers[0];
+		box.style.backgroundColor = 'transparent';
+		if (probe === 'stack' || probe === 'isolated' || probe === 'separate') {
+			if (probe === 'isolated') box.style.isolation = 'isolate';
+			if (probe === 'separate') {
+				const other = foreign.cloneNode(false);
+				other.appendChild(lower);
+				svg.prepend(other);
+			} else foreign.prepend(lower);
+		} else {
+			box.replaceWith(lower);
+			under = await turnSvgIntoDrawable(svg, new Set(), null);
+			lower.replaceWith(box);
+		}
+	}
 	// A page may block data images. Leave the canvas fallback available
 	// and do not cache a failed load.
 	const image = await turnSvgIntoDrawable(svg, new Set(), null).catch(
 		() => null,
 	);
 	if (!image) return null;
+	if (under) underlays.set(image, under);
 	images.set(element, {key, image});
 	return image;
 };
@@ -192,7 +219,39 @@ export const paintGradientTile = (
 			| OffscreenCanvasRenderingContext2D
 			| null;
 		if (!source) return false;
-		source.drawImage(image, 0, 0, width, height);
+		const lower = underlays.get(image);
+		const probe = (window as any).layerProbe;
+		if (lower && probe === 'composite')
+			source.drawImage(lower, 0, 0, width, height);
+		if (lower && probe === 'opaque') {
+			const ctx = new OffscreenCanvas(width, height).getContext('2d', {
+				alpha: false,
+			})!;
+			ctx.drawImage(lower, 0, 0, width, height);
+			ctx.drawImage(image, 0, 0, width, height);
+			source.drawImage(ctx.canvas, 0, 0);
+		} else source.drawImage(image, 0, 0, width, height);
+		if (
+			lower &&
+			(probe === 'split' || probe === 'direct' || probe === 'readback')
+		) {
+			if (probe === 'direct')
+				context.drawImage(lower, rect.left, rect.top, rect.width, rect.height);
+			else {
+				const ctx = new OffscreenCanvas(width, height).getContext('2d', {
+					willReadFrequently: probe === 'readback',
+				})!;
+				ctx.drawImage(lower, 0, 0, width, height);
+				context.drawImage(
+					ctx.canvas,
+					rect.left,
+					rect.top,
+					rect.width,
+					rect.height,
+				);
+			}
+		}
+
 		if (mode.includes('flush')) source.getImageData(0, 0, 1, 1);
 		context.drawImage(
 			tile,
