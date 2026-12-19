@@ -166,7 +166,6 @@ export const getGradientImage = async ({
 		// WebKit caches the first rasterization of a spaced tile. Prime the CSS
 		// gradient cache on an independent surface before sampling the stack.
 		const signatures = [];
-		let last = '';
 		for (let k = 0; k < 5; k++) {
 			const group = document.createElementNS(ns, 'g');
 			group.appendChild(svg.lastChild!);
@@ -184,7 +183,6 @@ export const getGradientImage = async ({
 					.data.reduce((x, y) => (Math.imul(x, 31) + y) >>> 0, 0);
 			const row = hash(a) + '/' + hash(r);
 			signatures.push(row);
-			last = row;
 			tile.width = readback.width = 0;
 		}
 		console.log('STEPS', signatures.join(' '));
