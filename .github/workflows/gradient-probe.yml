@@ -1,0 +1,46 @@
+name: Capture gradient sampling differences on macOS 26
+on:
+  push:
+    branches: [codex/gradient-ci-dec19]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install webkit chromium
+          file=src/test/repeating-gradients.test.tsx
+          mkdir -p gradient-results
+          bunx vitest --run --maxWorkers=1 --project chromium "$file" -t 'renders repeating gradients and radial origins' || echo 'Inspect screenshot attachments'
+          find .vitest/attachments -name '*tiles*.png' -exec cp {} gradient-results/ \; || true
+          cp src/test/__screenshots__/repeating-gradients.test.tsx/*tiles*chromium-darwin.png gradient-results/
+          for mode in base readback origin direct pixelated; do
+            echo "Testing $mode"
+            VITE_GRADIENT_MODE="$mode" bunx vitest --run --maxWorkers=1 --project webkit "$file" -t 'aligns HTML and SVG|gradient groups preserve' || echo "Inspect $mode pixels"
+            if test -d src/test/__screenshots__/native-pixel-failures; then
+              mv src/test/__screenshots__/native-pixel-failures "gradient-results/$mode"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gradient-samples
+          path: packages/web-renderer/gradient-results
+          retention-days: 3
