@@ -27,7 +27,7 @@ jobs:
         run: |
           bunx playwright install webkit
           mkdir -p gradient-results
-          for i in singleclone1 singlecloneflush1 singlelayer1 singlelayerflush1 singlerepeat1 singlebitmap1 singlecloneraf1 singlelayerraf1; do
+          for i in singlelayer1 singlelayer2 singleselfraf1 singleselfraf2 singlecloneraf1 singlecloneraf2 singlecloneflush1 singlecloneflush2 singleraf1 singleraf2; do
             VITE_SAMPLE_MODE=$i bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > gradient-results/sequence-$i.log
             grep CHECK gradient-results/sequence-$i.log
           done

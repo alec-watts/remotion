@@ -217,6 +217,7 @@ export const getGradientImage = async ({
 			c.drawImage(layer, 0, 0);
 			if (probe.includes('flush')) c.getImageData(0, 0, 1, 1);
 		};
+		if (probe.includes('self')) draw(image, false);
 		if (probe.includes('layer')) {
 			for (const [i, layer] of layers.entries()) {
 				box.style.backgroundImage = layer;
