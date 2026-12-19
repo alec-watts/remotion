@@ -235,6 +235,7 @@ const internalRenderMediaOnWeb = async <
 		}
 	};
 
+	console.log('MEDIA_STEP', composition.id, 238, Math.round(performance.now()));
 	const outputTarget =
 		outputWritable !== null
 			? null
@@ -245,6 +246,12 @@ const internalRenderMediaOnWeb = async <
 				: userDesiredOutputTarget;
 
 	if (outputTarget === 'web-fs') {
+		console.log(
+			'MEDIA_STEP',
+			composition.id,
+			248,
+			Math.round(performance.now()),
+		);
 		await cleanupStaleOpfsFiles();
 	}
 
@@ -286,6 +293,12 @@ const internalRenderMediaOnWeb = async <
 
 	let finalAudioCodec: WebRendererAudioCodec | null = null;
 	if (!muted) {
+		console.log(
+			'MEDIA_STEP',
+			composition.id,
+			289,
+			Math.round(performance.now()),
+		);
 		const audioResult = await resolveAudioCodec({
 			container,
 			requestedCodec: unresolvedAudioCodec,
@@ -309,6 +322,7 @@ const internalRenderMediaOnWeb = async <
 		finalAudioCodec = audioResult.codec;
 	}
 
+	console.log('MEDIA_STEP', composition.id, 312, Math.round(performance.now()));
 	const resolved = await Internals.resolveVideoConfig({
 		calculateMetadata:
 			(composition.calculateMetadata as unknown as CalculateMetadataFunction<
@@ -457,6 +471,12 @@ const internalRenderMediaOnWeb = async <
 		logLevel,
 	});
 	const waitForRenderReady = async () => {
+		console.log(
+			'MEDIA_STEP',
+			composition.id,
+			460,
+			Math.round(performance.now()),
+		);
 		await waitForReady({
 			timeoutInMilliseconds: delayRenderTimeoutInMilliseconds,
 			scope: delayRenderScope,
@@ -470,6 +490,7 @@ const internalRenderMediaOnWeb = async <
 
 	const artifactsHandler = handleArtifacts();
 
+	console.log('MEDIA_STEP', composition.id, 473, Math.round(performance.now()));
 	const webFsTarget =
 		outputTarget === 'web-fs' ? await createWebFsTarget() : null;
 
@@ -479,6 +500,7 @@ const internalRenderMediaOnWeb = async <
 			? new StreamTarget(webFsTarget.stream)
 			: new BufferTarget()!;
 
+	console.log('MEDIA_STEP', composition.id, 482, Math.round(performance.now()));
 	await using outputWithCleanup = makeOutputWithCleanup({
 		format,
 		target,
@@ -501,6 +523,12 @@ const internalRenderMediaOnWeb = async <
 			throw new Error('renderMediaOnWeb() was cancelled');
 		}
 
+		console.log(
+			'MEDIA_STEP',
+			composition.id,
+			504,
+			Math.round(performance.now()),
+		);
 		await waitForRenderReady();
 
 		if (signal?.aborted) {
@@ -581,6 +609,12 @@ const internalRenderMediaOnWeb = async <
 			});
 		}
 
+		console.log(
+			'MEDIA_STEP',
+			composition.id,
+			584,
+			Math.round(performance.now()),
+		);
 		await outputWithCleanup.output.start();
 
 		if (signal?.aborted) {
@@ -637,6 +671,12 @@ const internalRenderMediaOnWeb = async <
 
 			timeUpdater.current?.update(frame);
 
+			console.log(
+				'MEDIA_STEP',
+				composition.id,
+				640,
+				Math.round(performance.now()),
+			);
 			await waitForRenderReady();
 
 			if (signal?.aborted) {
@@ -653,6 +693,12 @@ const internalRenderMediaOnWeb = async <
 			try {
 				if (videoEnabled) {
 					const createFrameStart = performance.now();
+					console.log(
+						'MEDIA_STEP',
+						composition.id,
+						656,
+						Math.round(performance.now()),
+					);
 					const layer = await createLayer({
 						cssFilterSurface: false,
 						element: div,
@@ -769,9 +815,41 @@ const internalRenderMediaOnWeb = async <
 					frameToEncode = null;
 				}
 
+				console.log(
+					'MEDIA_STEP',
+					composition.id,
+					774,
+					Math.round(performance.now()),
+				);
 				encodingPromises.push(encodeReadyAudio());
 
-				await Promise.all(encodingPromises);
+				const trace = (step: string) =>
+					console.log(
+						'MEDIA_ENCODE',
+						composition.id,
+						frame,
+						step,
+						Math.round(performance.now()),
+					);
+				const pending = setTimeout(() => trace('still pending'), 5000);
+				try {
+					await Promise.all(
+						encodingPromises.map(async (promise, index) => {
+							const kind =
+								index === encodingPromises.length - 1 ? 'audio' : 'video';
+							try {
+								await promise;
+								trace(kind + ' added');
+							} catch (error) {
+								trace(kind + ' rejected');
+								throw error;
+							}
+						}),
+					);
+				} finally {
+					clearTimeout(pending);
+				}
+				trace('both added');
 				internalState.addAddSampleTime(performance.now() - addSampleStart);
 
 				progress.encodedFrames++;
@@ -786,6 +864,7 @@ const internalRenderMediaOnWeb = async <
 				}
 
 				await waitForPageResponsiveness();
+				trace('frame done');
 			} finally {
 				frameToEncode?.close();
 				if (layerCanvas) {
@@ -801,6 +880,12 @@ const internalRenderMediaOnWeb = async <
 
 		await waitForPageResponsiveness();
 
+		console.log(
+			'MEDIA_STEP',
+			composition.id,
+			806,
+			Math.round(performance.now()),
+		);
 		videoSampleSource?.close();
 		audioSampleSource?.close();
 		await outputWithCleanup.output.finalize();
