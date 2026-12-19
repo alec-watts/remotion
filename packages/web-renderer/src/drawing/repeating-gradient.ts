@@ -152,6 +152,85 @@ export const getGradientImage = async ({
 	if (style.backgroundRepeat.includes('space')) {
 		const mode = (window as any).probe ?? 'baseline';
 		svg.setAttribute('data-probe', mode);
+		console.log('STYLE', JSON.stringify(paint));
+		const replace = (a: string, b: string) => {
+			box.style.backgroundImage = paint.backgroundImage.replaceAll(a, b);
+		};
+
+		if (mode === 'inline')
+			box.style.backgroundImage = (
+				element as HTMLElement
+			).style.backgroundImage;
+		if (mode === 'white') replace('rgba(0, 0, 0, 0)', 'rgba(255,255,255,0)');
+		if (mode === 'black') replace('transparent', 'rgba(0,0,0,0)');
+		if (mode === 'explicit')
+			box.style.backgroundImage = [90, 0]
+				.map(
+					(deg) =>
+						'linear-gradient(' +
+						deg +
+						'deg,' +
+						Array.from(
+							{length: 5},
+							(_, i) =>
+								'white ' +
+								i * 12 +
+								'px ' +
+								(i * 12 + 3) +
+								'px,transparent ' +
+								(i * 12 + 3) +
+								'px ' +
+								(i * 12 + 12) +
+								'px',
+						).join(',') +
+						')',
+				)
+				.join(',');
+		if (mode === 'reverse')
+			box.style.backgroundImage =
+				'repeating-linear-gradient(270deg,transparent 0 3px,white 3px 6px,transparent 6px 12px),repeating-linear-gradient(180deg,transparent 0 3px,white 3px 6px,transparent 6px 12px)';
+		for (const space of ['srgb-linear', 'display-p3', 'oklab', 'lab', 'srgb'])
+			if (mode === space + '-test')
+				box.style.backgroundImage = [90, 0]
+					.map(
+						(deg) =>
+							'repeating-linear-gradient(' +
+							deg +
+							'deg in ' +
+							space +
+							',white 0 3px,transparent 3px 12px)',
+					)
+					.join(',');
+		if (mode === 'split') {
+			const child = box.cloneNode(true) as HTMLElement;
+			child.style.backgroundColor = 'transparent';
+			child.style.backgroundImage =
+				'repeating-linear-gradient(90deg,white 0 3px,transparent 3px 12px)';
+			box.style.backgroundImage =
+				'repeating-linear-gradient(0deg,white 0 3px,transparent 3px 12px)';
+			box.append(child);
+		}
+
+		if (mode === 'size') box.style.backgroundSize = '54px 54px,54px 54px';
+		if (mode === 'repeat') {
+			box.style.backgroundRepeat = 'repeat-x';
+			box.style.backgroundPosition = '0px 2px';
+		}
+
+		if (mode === 'single') {
+			box.style.backgroundRepeat = 'no-repeat';
+			box.style.backgroundImage = [90, 0]
+				.flatMap((deg) =>
+					Array(3).fill(
+						'repeating-linear-gradient(' +
+							deg +
+							'deg,white 0 3px,transparent 3px 12px)',
+					),
+				)
+				.join(',');
+			box.style.backgroundPosition = '0px 2px,54px 2px,108px 2px';
+		}
+
 		if (mode === 'flat') box.style.transform = 'translateZ(0)';
 		if (mode === 'isolated') box.style.isolation = 'isolate';
 		if (mode === 'pixelated') box.style.imageRendering = 'pixelated';
@@ -212,6 +291,26 @@ export const paintGradientTile = (
 		context.drawImage(image, rect.left, rect.top, rect.width, rect.height);
 		return true;
 	}
+
+	if (mode.startsWith('pad')) {
+		const [, x, y, w, h] = mode.split('-').map(Number);
+		const surface = new OffscreenCanvas(w, h);
+		const dst = surface.getContext('2d')!;
+		dst.drawImage(image, x, y, width, height);
+		context.drawImage(
+			surface,
+			x,
+			y,
+			width,
+			height,
+			rect.left,
+			rect.top,
+			rect.width,
+			rect.height,
+		);
+		return true;
+	}
+
 	const tile =
 		mode === 'dom' || mode === 'dom-read'
 			? document.createElement('canvas')
@@ -231,6 +330,7 @@ export const paintGradientTile = (
 			source.fillStyle = 'white';
 			source.fillRect(0, 0, width, height);
 		}
+
 		source.drawImage(image, 0, 0, width, height);
 		if (mode === 'readback') source.getImageData(0, 0, width, height);
 		if (mode === 'put') {
@@ -241,6 +341,7 @@ export const paintGradientTile = (
 			);
 			return true;
 		}
+
 		if (mode === 'bitmap') {
 			context.drawImage(
 				(tile as OffscreenCanvas).transferToImageBitmap(),

@@ -19,7 +19,7 @@ test('compare native gradients', async () => {
 		omitBackground: false,
 	});
 	let best = Infinity;
-	for (const mode of 'baseline direct dom dom-read read opaque p3 copy nosmooth seed readback put bitmap flat isolated pixelated quality filter opacity srgb svg-srgb clip paint blend child'.split(
+	for (const mode of 'baseline inline white black explicit reverse srgb-linear-test display-p3-test oklab-test lab-test srgb-test split size repeat single pad-186-126-1080-240 pad-0-0-1080-240 pad-186-126-360-240 pad-1-1-164-104 pad-10-10-200-132'.split(
 		' ',
 	)) {
 		(window as any).probe = mode;
@@ -40,5 +40,6 @@ test('compare native gradients', async () => {
 			console.log('PROBE-ERROR', mode, String(e).slice(0, 120));
 		}
 	}
+
 	expect(best).toBe(0);
 }, 60000);
