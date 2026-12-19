@@ -149,43 +149,54 @@ export const getGradientImage = async ({
 	foreign.setAttribute('height', String(height));
 	const box = document.createElement('div');
 	Object.assign(box.style, paint);
-	const params = (window as any).expandedStops;
-	if (params && geometry.backgroundRepeat.includes('space')) {
-		const {size, period, span, color, mode} = params;
-		const repeat = Math.ceil(size / period);
-		const start =
-			mode === 'previous'
-				? 'transparent ' + (span - period) + 'px 0px,'
-				: mode === 'full'
-					? color +
-						' ' +
-						-period +
-						'px ' +
-						(span - period) +
-						'px, transparent ' +
-						(span - period) +
-						'px 0px,'
-					: '';
-		const stops = Array.from(
-			{length: repeat},
-			(_, i) =>
-				color +
-				' ' +
-				i * period +
-				'px ' +
-				(i * period + span) +
-				'px,transparent ' +
-				(i * period + span) +
-				'px ' +
-				(i * period + period) +
-				'px',
-		).join(',');
-		box.style.backgroundImage = [90, 0]
-			.map((deg) => 'linear-gradient(' + deg + 'deg,' + start + stops + ')')
-			.join(',');
+	const mode = (window as any).probe;
+	svg.setAttribute('data-probe', mode);
+	if (mode === 'keywords')
+		box.style.backgroundImage = backgroundImage
+			.replace('90deg', 'to right')
+			.replace('0deg', 'to top');
+	if (mode === 'relative') box.style.position = 'relative';
+	if (mode === 'default') {
+		box.removeAttribute('style');
+		Object.assign(box.style, {
+			width: paint.width,
+			height: paint.height,
+			backgroundImage,
+			backgroundColor: paint.backgroundColor,
+			backgroundSize: paint.backgroundSize,
+			backgroundPosition: paint.backgroundPosition,
+			backgroundRepeat: paint.backgroundRepeat,
+		});
 	}
+	if (mode === 'gray')
+		box.style.backgroundImage = backgroundImage.replaceAll(
+			'rgba(0, 0, 0, 0)',
+			'rgba(128,128,128,0)',
+		);
+	if (mode === 'will') box.style.willChange = 'transform';
+	if (mode === 'visible') box.style.overflow = 'hidden';
+	if (mode === 'origin') {
+		foreign.setAttribute('x', '3');
+		foreign.setAttribute('y', '3');
+		svg.setAttribute('viewBox', '3 3 ' + width + ' ' + height);
+	}
+	if (mode === 'wrapper') {
+		const wrapper = document.createElement('div');
+		wrapper.style.position = 'relative';
+		wrapper.appendChild(box);
+		foreign.appendChild(wrapper);
+	}
+	if (mode === 'noColor') box.style.backgroundColor = 'transparent';
+	if (mode === 'stroke') box.style.outline = '1px solid red';
+	if (mode === 'vertical') box.style.writingMode = 'vertical-rl';
+	if (mode === 'repeatY') {
+		box.style.backgroundRepeat = 'repeat no-repeat';
+		box.style.backgroundPosition = '0px 2px';
+	}
+	if (mode === 'svgfilter') box.style.filter = 'brightness(1)';
+	if (mode === 'backdrop') box.style.backdropFilter = 'brightness(1)';
 
-	foreign.appendChild(box);
+	if (mode !== 'wrapper') foreign.appendChild(box);
 	svg.appendChild(foreign);
 	// A page may block data images. Leave the canvas fallback available
 	// and do not cache a failed load.
@@ -193,6 +204,15 @@ export const getGradientImage = async ({
 		() => null,
 	);
 	if (!image) return null;
+	if (mode === 'bitmap' || mode === 'bitmap2')
+		try {
+			return (await createImageBitmap(
+				image,
+				mode === 'bitmap' ? {} : {colorSpaceConversion: 'none'},
+			)) as unknown as HTMLImageElement;
+		} catch {
+			return null;
+		}
 	images.set(element, {key, image});
 	return image;
 };
@@ -207,19 +227,53 @@ export const paintGradientTile = (
 ) => {
 	const {a, b, c, d} = context.getTransform();
 	const width = Math.max(
-		image.naturalWidth,
+		image.naturalWidth ?? image.width,
 		Math.ceil(rect.width * Math.hypot(a, b)),
 	);
 	const height = Math.max(
-		image.naturalHeight,
+		image.naturalHeight ?? image.height,
 		Math.ceil(rect.height * Math.hypot(c, d)),
 	);
 	if (!fitsGradientSurface(width, height)) return false;
 	const tile = new OffscreenCanvas(width, height);
 	try {
-		const source = tile.getContext('2d');
+		const mode = (window as any).probe;
+		const source = tile.getContext(
+			'2d',
+			mode === 'float'
+				? ({colorType: 'float16'} as any)
+				: mode === 'desync'
+					? {desynchronized: true}
+					: {},
+		) as OffscreenCanvasRenderingContext2D;
 		if (!source) return false;
-		source.drawImage(image, 0, 0, width, height);
+		if (mode === 'noColor') {
+			source.fillStyle = '#263c61';
+			source.fillRect(0, 0, width, height);
+		}
+		if (mode === 'pattern' || mode === 'pattern2') {
+			source.fillStyle = source.createPattern(
+				image,
+				mode === 'pattern' ? 'repeat' : 'no-repeat',
+			)!;
+			source.fillRect(0, 0, width, height);
+		} else if (mode === 'clip') {
+			source.beginPath();
+			source.rect(0, 0, width, height);
+			source.clip();
+			source.drawImage(image, 0, 0);
+		} else if (mode === 'invert') {
+			source.translate(0, height);
+			source.scale(1, -1);
+			source.drawImage(image, 0, 0);
+			context.save();
+			context.translate(rect.left, rect.top + height);
+			context.scale(1, -1);
+			context.drawImage(tile, 0, 0);
+			context.restore();
+			return true;
+		} else if (mode === 'natural') source.drawImage(image, 0, 0);
+		else source.drawImage(image, 0, 0, width, height);
 		context.drawImage(tile, rect.left, rect.top, rect.width, rect.height);
 		return true;
 	} finally {
