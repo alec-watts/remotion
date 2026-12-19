@@ -177,7 +177,7 @@ export const getGradientImage = async ({
 				const ctx = tile.getContext('2d');
 				if (ctx) {
 					ctx.drawImage(copy, 0, 0);
-					ctx.getImageData(0, 0, 1, 1);
+					await image.decode();
 					spacedLayers.add(image);
 				}
 			} finally {
