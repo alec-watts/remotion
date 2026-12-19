@@ -209,7 +209,16 @@ export const getGradientImage = async ({
 	) {
 		probed.add(image);
 		const make = async (n: number) => {
-			if (!probe.includes('same')) box.setAttribute('data-pass', String(n));
+			if (probe.includes('group')) {
+				const group = document.createElementNS(ns, 'g');
+				group.appendChild(foreign);
+				svg.appendChild(group);
+			} else if (probe.includes('lower')) {
+				box.style.backgroundImage = layers[1];
+			} else if (probe.includes('blank')) {
+				box.style.backgroundImage = 'none';
+			} else if (!probe.includes('same'))
+				box.setAttribute('data-pass', String(n));
 			return turnSvgIntoDrawable(svg, new Set(), null);
 		};
 		const draw = (layer: HTMLImageElement, read: boolean) => {
@@ -218,6 +227,7 @@ export const getGradientImage = async ({
 			})!;
 			c.drawImage(layer, 0, 0);
 			if (probe.includes('flush')) c.getImageData(0, 0, 1, 1);
+			return c.canvas;
 		};
 		if (probe.includes('self')) draw(image, false);
 		if (probe.includes('layer')) {
@@ -227,8 +237,13 @@ export const getGradientImage = async ({
 				draw(await make(i), false);
 			}
 			Object.assign(box.style, paint);
-		} else if (probe.includes('clone')) draw(await make(1), false);
-		else if (probe.includes('bitmap')) (await createImageBitmap(image)).close();
+		} else if (probe.includes('clone')) {
+			const painted = draw(await make(1), false);
+			if (probe.includes('copy')) (await createImageBitmap(painted)).close();
+			if (probe.includes('encode')) await painted.convertToBlob();
+			if (probe.includes('decode')) await image.decode();
+		} else if (probe.includes('bitmap'))
+			(await createImageBitmap(image)).close();
 		else if (probe.includes('repeat')) {
 			draw(image, false);
 			draw(image, false);
