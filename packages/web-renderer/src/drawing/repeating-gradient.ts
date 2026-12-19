@@ -164,7 +164,9 @@ export const getGradientImage = async ({
 		splitAtTopLevel(backgroundImage, ',').length > 1
 	) {
 		// WebKit on macOS 26 can sample spaced CSS gradients differently on
-		// first paint. Complete both paint passes before sampling the shared tile.
+		// first paint. The first two independent SVG rasters can both differ
+		// from subsequent paints. A group gives each raster a separate image
+		// cache entry without changing layout. Flush each before continuing.
 		let child: SVGElement = foreign;
 		for (let pass = 0; pass < 2; pass++) {
 			const group = document.createElementNS(ns, 'g');
@@ -181,6 +183,10 @@ export const getGradientImage = async ({
 				if (!ctx) return image;
 				ctx.drawImage(frame, 0, 0);
 				ctx.getImageData(0, 0, 1, 1);
+			} catch (err) {
+				if (err instanceof DOMException && err.name === 'SecurityError')
+					return image;
+				throw err;
 			} finally {
 				tile.width = 0;
 				tile.height = 0;
@@ -217,6 +223,8 @@ export const paintGradientTile = (
 		const source = tile.getContext('2d');
 		if (!source) return false;
 		source.drawImage(image, 0, 0, width, height);
+		// Preserve accelerated edge sampling, then composite intersections on
+		// a readback surface to avoid WebKit's one-level color dithering.
 		if (spacedLayers.has(image)) {
 			const readback = new OffscreenCanvas(width, height);
 			try {

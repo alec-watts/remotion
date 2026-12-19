@@ -32,4 +32,5 @@ jobs:
             bunx vitest --run --maxWorkers=1 --project webkit src/test/repeating-gradients.test.tsx -t "aligns HTML" || status=1
           done
           bunx vitest --run --maxWorkers=1 --project webkit src/test/repeating-gradients.test.tsx src/test/gradient-origin.test.tsx || status=1
+          bunx vitest --run --maxWorkers=1 --project webkit src/test/extra-spaced.test.tsx
           exit "$status"
