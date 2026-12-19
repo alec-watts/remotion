@@ -1,3 +1,4 @@
+import './trace-media-worker';
 import {test} from 'vitest';
 import {page} from 'vitest/browser';
 import {renderMediaOnWeb} from '../render-media-on-web';

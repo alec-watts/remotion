@@ -26,4 +26,8 @@ jobs:
       - working-directory: packages/web-renderer
         run: |
           bunx playwright install firefox
-          bunx vitest --run --project firefox
+          result=0
+          bunx vitest --run --project firefox || result=$?
+          echo SERIAL_CONTROL
+          bunx vitest --run --project firefox --maxWorkers=1
+          exit "$result"

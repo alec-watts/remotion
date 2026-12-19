@@ -1,3 +1,4 @@
+import './trace-media-worker';
 import {ALL_FORMATS, BlobSource, EncodedPacketSink, Input} from 'mediabunny';
 import {expect, test} from 'vitest';
 import type {RenderMediaOnWebProgress} from '../render-media-on-web';

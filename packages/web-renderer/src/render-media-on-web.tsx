@@ -634,7 +634,14 @@ const internalRenderMediaOnWeb = async <
 			let audio: AudioData | null;
 			while ((audio = audioMixer.getReadyAudio())) {
 				try {
+					console.log(
+						'AUDIO_ADD',
+						composition.id,
+						audio.timestamp,
+						document.visibilityState,
+					);
 					await addAudioSample(audio, audioSampleSource);
+					console.log('AUDIO_RETURN', composition.id, audio.timestamp);
 				} finally {
 					audio.close();
 				}
