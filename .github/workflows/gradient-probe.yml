@@ -27,8 +27,8 @@ jobs:
         run: |
           bunx playwright install webkit
           mkdir -p gradient-results
-          for i in default translate isolate opacity contain filter backface translate2; do
-            VITE_SAMPLE_MODE=${i%2} bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > gradient-results/sequence-$i.log
+          for i in native1 output1 native2 output2 native3 output3; do
+            VITE_SAMPLE_MODE=$i bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > gradient-results/sequence-$i.log
             grep CHECK gradient-results/sequence-$i.log
           done
       - uses: actions/upload-artifact@v4

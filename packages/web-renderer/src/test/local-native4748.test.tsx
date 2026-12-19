@@ -51,30 +51,21 @@ test('repeat', async () => {
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
-		let firstRef: Blob | undefined, firstOut: Blob | undefined;
-		if (mode === 'export') firstOut = await output();
-		if (mode === 'native') firstRef = await reference();
-		if (mode === 'settle') await new Promise((r) => setTimeout(r, 1500));
-		for (let i = 0; i < 4; i++) {
-			const a = await reference();
-			const b = await output();
-			if (i < 2) {
-				for (const image of [a, b]) {
-					const reader = new FileReader();
-					reader.readAsDataURL(image);
-					await new Promise((r) => (reader.onload = r));
-					console.log('IMAGE', composition.id, i, reader.result);
-				}
-			}
-			firstRef ??= a;
-			firstOut ??= b;
+		const captures: Blob[] = [];
+		const run = mode.startsWith('native') ? reference : output;
+		for (let i = 0; i < 6; i++) {
+			const image = await run();
+			captures.push(image);
+			const reader = new FileReader();
+			reader.readAsDataURL(image);
+			await new Promise((r) => (reader.onload = r));
+			console.log('IMAGE', composition.id, i, reader.result);
 			console.log(
 				'CHECK',
 				composition.id,
 				i,
-				await diff(firstRef, a),
-				await diff(firstOut, b),
-				await diff(a, b),
+				await diff(captures[0], image),
+				await diff(captures[Math.max(0, i - 1)], image),
 			);
 		}
 	}
