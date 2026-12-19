@@ -90,6 +90,9 @@ export default defineConfig({
 				} as const,
 				{
 					browser: 'firefox',
+					provider: playwright({
+						launchOptions: {firefoxUserPrefs: {'dom.workers.maxPerDomain': 64}},
+					}),
 					viewport: {width: 1280, height: 720},
 				} as const,
 				{
