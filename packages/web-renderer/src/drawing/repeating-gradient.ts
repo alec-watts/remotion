@@ -35,6 +35,7 @@ export const needsGradientGroup = (element: Node, style: CSSStyleDeclaration) =>
 	(needsGradientImage(style.backgroundImage) ||
 		style.backgroundImage.startsWith('radial-gradient('));
 
+const probed = new WeakSet<HTMLImageElement>();
 const underlays = new WeakMap<HTMLImageElement, HTMLImageElement>();
 const images = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
@@ -206,8 +207,9 @@ export const getGradientImage = async ({
 		layers.length === 2 &&
 		geometry.backgroundRepeat.includes('space')
 	) {
+		probed.add(image);
 		const make = async (n: number) => {
-			box.setAttribute('data-pass', String(n));
+			if (!probe.includes('same')) box.setAttribute('data-pass', String(n));
 			return turnSvgIntoDrawable(svg, new Set(), null);
 		};
 		const draw = (layer: HTMLImageElement, read: boolean) => {
@@ -303,7 +305,8 @@ export const paintGradientTile = (
 			ctx.drawImage(lower, 0, 0, width, height);
 			ctx.drawImage(image, 0, 0, width, height);
 			source.drawImage(ctx.canvas, 0, 0);
-		} else source.drawImage(image, 0, 0, width, height);
+		} else if (!probe?.includes('skip') || !probed.has(image))
+			source.drawImage(image, 0, 0, width, height);
 		if (
 			lower &&
 			(probe === 'split' || probe === 'direct' || probe === 'readback')
@@ -398,7 +401,7 @@ export const paintGradientTile = (
 			}
 			source.drawImage(dst.canvas, 0, 0);
 		}
-		if (probe?.startsWith('single') && !probe.includes('gpu')) {
+		if (probed.has(image)) {
 			const dst = new OffscreenCanvas(width, height).getContext('2d', {
 				willReadFrequently: true,
 			})!;
