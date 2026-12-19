@@ -19,7 +19,11 @@ import {
 	filteredCaption,
 	repeatingGradients,
 } from './fixtures/repeating-gradients';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	countNativePixels,
+	compareNativePixels,
+} from './native-reference';
 import {testCompositions} from './utils';
 
 test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', async (t) => {
@@ -49,12 +53,28 @@ test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', 
 				allowHtmlInCanvas: false,
 			})
 		).blob({format: 'png'});
-	const first = await render();
-	const reference = await captureNativeReference(composition, 0, {
-		omitBackground: false,
-	});
-	await expectExactPixels(composition, reference, first);
-	await expectExactPixels(composition, reference, await render());
+	const reference = () =>
+		captureNativeReference(composition, 0, {omitBackground: false});
+	const samples: Blob[] = [];
+	const times = [];
+	for (const op of import.meta.env.VITE_CAPTURE_ORDER ?? 'ENEN') {
+		const start = performance.now();
+		samples.push(await (op === 'N' ? reference() : render()));
+		times.push(Math.round(performance.now() - start));
+	}
+	const counts = [];
+	for (const sample of samples)
+		counts.push(
+			(await countNativePixels(samples.at(-1)!, sample)).mismatchedPixels,
+		);
+	console.log(
+		'COLD',
+		import.meta.env.VITE_CAPTURE_ORDER,
+		times.join(','),
+		counts.join(','),
+	);
+	for (const sample of samples.slice(0, -1))
+		await expectExactPixels(composition, samples.at(-1)!, sample);
 });
 
 const svgLayerCases = (url: string, missing: string) =>
