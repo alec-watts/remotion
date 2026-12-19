@@ -60,12 +60,19 @@ test('repeat', async () => {
 		);
 		for (const probe of [
 			'',
-			'planes',
-			'color',
-			'flat',
-			'overlay',
-			'readback',
-			'stack',
+			'ctx-read',
+			'ctx-read-opaque',
+			'ctx-read-html',
+			'ctx-read-html-opaque',
+			'ctx-read-atop',
+			'ctx-atop',
+			'ctx-reverse',
+			'ctx-read-reverse',
+			'ctx-read-pattern',
+			'ctx-pattern',
+			'ctx-read-data',
+			'ctx-read-direct',
+			'ctx-read-html-direct',
 		]) {
 			(window as any).layerProbe = probe;
 			const actual = await output();

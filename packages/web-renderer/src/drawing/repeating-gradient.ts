@@ -166,6 +166,7 @@ export const getGradientImage = async ({
 		box.style.backgroundImage = layers[0];
 		box.style.backgroundColor = 'transparent';
 		if (
+			probe.startsWith('ctx') ||
 			probe === 'planes' ||
 			probe === 'color' ||
 			probe === 'flat' ||
@@ -321,6 +322,45 @@ export const paintGradientTile = (
 				);
 			}
 			if (probe === 'overlay') return true;
+		}
+		if (lower && probe.startsWith('ctx')) {
+			const make = (read: boolean, alpha: boolean) => {
+				const tile = probe.includes('html')
+					? document.createElement('canvas')
+					: new OffscreenCanvas(width, height);
+				tile.width = width;
+				tile.height = height;
+				return tile.getContext('2d', {
+					willReadFrequently: read,
+					alpha,
+				})! as CanvasRenderingContext2D;
+			};
+			const dst = make(probe.includes('read'), !probe.includes('opaque'));
+			const inputs = [lower, image].map((img) => {
+				const c = make(false, true);
+				c.drawImage(img, 0, 0);
+				if (probe.includes('data'))
+					c.putImageData(c.getImageData(0, 0, width, height), 0, 0);
+				return c.canvas;
+			});
+			dst.fillStyle = '#263c61';
+			if (probe.includes('reverse')) {
+				dst.drawImage(inputs[1], 0, 0);
+				dst.globalCompositeOperation = 'destination-over';
+				dst.drawImage(inputs[0], 0, 0);
+				dst.fillRect(0, 0, width, height);
+			} else {
+				dst.fillRect(0, 0, width, height);
+				dst.drawImage(inputs[0], 0, 0);
+				if (probe.includes('atop'))
+					dst.globalCompositeOperation = 'source-atop';
+				if (probe.includes('pattern')) {
+					dst.fillStyle = dst.createPattern(inputs[1], 'no-repeat')!;
+					dst.fillRect(0, 0, width, height);
+				} else if (probe.includes('direct')) dst.drawImage(image, 0, 0);
+				else dst.drawImage(inputs[1], 0, 0);
+			}
+			source.drawImage(dst.canvas, 0, 0);
 		}
 		if (mode.includes('flush')) source.getImageData(0, 0, 1, 1);
 		context.drawImage(
