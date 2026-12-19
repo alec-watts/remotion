@@ -149,6 +149,34 @@ export const getGradientImage = async ({
 	foreign.setAttribute('height', String(height));
 	const box = document.createElement('div');
 	Object.assign(box.style, paint);
+	if (style.backgroundRepeat.includes('space')) {
+		const mode = (window as any).probe ?? 'baseline';
+		svg.setAttribute('data-probe', mode);
+		if (mode === 'flat') box.style.transform = 'translateZ(0)';
+		if (mode === 'isolated') box.style.isolation = 'isolate';
+		if (mode === 'pixelated') box.style.imageRendering = 'pixelated';
+		if (mode === 'quality') box.style.imageRendering = 'optimizeQuality';
+		if (mode === 'filter') box.style.filter = 'opacity(1)';
+		if (mode === 'opacity') box.style.opacity = '0.99999';
+		if (mode === 'srgb')
+			box.style.backgroundImage = paint.backgroundImage.replaceAll(
+				'deg,',
+				'deg in srgb,',
+			);
+		if (mode === 'svg-srgb') svg.setAttribute('color-interpolation', 'sRGB');
+		if (mode === 'clip') box.style.clipPath = 'inset(0)';
+		if (mode === 'paint') box.style.contain = 'paint';
+		if (mode === 'blend') box.style.backgroundBlendMode = 'normal,normal';
+		if (mode === 'child') {
+			const child = box.cloneNode(true) as HTMLElement;
+			child.style.backgroundColor = 'transparent';
+			child.style.left = '0';
+			child.style.top = '0';
+			box.style.backgroundImage = 'none';
+			box.append(child);
+		}
+	}
+
 	foreign.appendChild(box);
 	svg.appendChild(foreign);
 	// A page may block data images. Leave the canvas fallback available
@@ -179,11 +207,49 @@ export const paintGradientTile = (
 		Math.ceil(rect.height * Math.hypot(c, d)),
 	);
 	if (!fitsGradientSurface(width, height)) return false;
-	const tile = new OffscreenCanvas(width, height);
+	const mode = (window as any).probe;
+	if (mode === 'direct') {
+		context.drawImage(image, rect.left, rect.top, rect.width, rect.height);
+		return true;
+	}
+	const tile =
+		mode === 'dom' || mode === 'dom-read'
+			? document.createElement('canvas')
+			: new OffscreenCanvas(width, height);
+	tile.width = width;
+	tile.height = height;
 	try {
-		const source = tile.getContext('2d');
+		const source = tile.getContext('2d', {
+			willReadFrequently: mode === 'read' || mode === 'dom-read',
+			alpha: mode !== 'opaque',
+			colorSpace: mode === 'p3' ? 'display-p3' : 'srgb',
+		});
 		if (!source) return false;
+		if (mode === 'nosmooth') source.imageSmoothingEnabled = false;
+		if (mode === 'copy') source.globalCompositeOperation = 'copy';
+		if (mode === 'seed') {
+			source.fillStyle = 'white';
+			source.fillRect(0, 0, width, height);
+		}
 		source.drawImage(image, 0, 0, width, height);
+		if (mode === 'readback') source.getImageData(0, 0, width, height);
+		if (mode === 'put') {
+			context.putImageData(
+				source.getImageData(0, 0, width, height),
+				rect.left,
+				rect.top,
+			);
+			return true;
+		}
+		if (mode === 'bitmap') {
+			context.drawImage(
+				(tile as OffscreenCanvas).transferToImageBitmap(),
+				rect.left,
+				rect.top,
+			);
+			return true;
+		}
+
 		context.drawImage(tile, rect.left, rect.top, rect.width, rect.height);
 		return true;
 	} finally {
