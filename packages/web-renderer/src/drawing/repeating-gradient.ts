@@ -232,10 +232,12 @@ export const paintGradientTile = (
 	tile.width = Math.max(size, width);
 	tile.height = Math.max(size, height);
 	try {
-		const source = tile.getContext('2d') as
-			| CanvasRenderingContext2D
-			| OffscreenCanvasRenderingContext2D
-			| null;
+		const source = tile.getContext('2d', {
+			willReadFrequently:
+				(window as any).layerProbe === 'singleCold' &&
+				width === 162 &&
+				height === 102,
+		}) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
 		if (!source) return false;
 		const lower = underlays.get(image);
 		const probe = (window as any).layerProbe;
@@ -363,10 +365,11 @@ export const paintGradientTile = (
 			}
 			source.drawImage(dst.canvas, 0, 0);
 		}
-		if (probe?.startsWith('single')) {
+		if (probe === 'single' || probe === 'singleFlush') {
 			const dst = new OffscreenCanvas(width, height).getContext('2d', {
 				willReadFrequently: true,
 			})!;
+			if (probe === 'singleFlush') source.getImageData(0, 0, 1, 1);
 			dst.drawImage(image, 0, 0, width, height);
 			source.clearRect(0, 0, width, height);
 			source.drawImage(dst.canvas, 0, 0);

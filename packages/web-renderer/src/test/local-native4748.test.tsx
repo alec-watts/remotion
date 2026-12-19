@@ -52,54 +52,19 @@ test('repeat', async () => {
 				})
 			).blob({format: 'png'});
 		if (composition === border) continue;
-		(window as any).layerProbe = 'ctx-read-direct';
-		const first = mode.startsWith('output') ? await output() : null;
-		const refs = [await reference(), await reference(), await reference()];
+		const probe = mode.slice(0, -1);
+		(window as any).layerProbe = probe;
+		const first = await output();
+		const ref = await reference();
+		const second = await output();
+		const next = await reference();
 		console.log(
-			'CHECK native',
-			first ? await diff(first, refs[0]) : -1,
-			await diff(refs[0], refs[1]),
-			await diff(refs[1], refs[2]),
+			'CHECK cold',
+			probe,
+			await diff(first, ref),
+			await diff(second, next),
+			await diff(first, second),
+			await diff(ref, next),
 		);
-		for (const probe of [
-			'',
-			'single',
-			'ctx-read-direct',
-			'ctx-read-both-direct',
-		]) {
-			(window as any).layerProbe = probe;
-			const actual = await output();
-			if (!probe || probe === 'planes') {
-				for (const [name, out] of [
-					['first', refs[0]],
-					['stable', refs[1]],
-					['actual', actual],
-				] as const) {
-					const ctx = new OffscreenCanvas(
-						composition.width,
-						composition.height,
-					).getContext('2d')!;
-					ctx.drawImage(await createImageBitmap(out), 0, 0);
-					console.log(
-						'CHECK samples',
-						name,
-						[198, 199, 200, 201, 210, 212, 222, 224, 234, 236, 246, 248]
-							.map((x) =>
-								[132, 133, 134, 135, 143, 144, 145]
-									.map((y) => ctx.getImageData(x, y, 1, 1).data.join(','))
-									.join('/'),
-							)
-							.join('|'),
-					);
-				}
-			}
-			console.log(
-				'CHECK',
-				probe || 'base',
-				await diff(refs[0], actual),
-				await diff(refs[1], actual),
-				await diff(refs[2], actual),
-			);
-		}
 	}
 }, 60000);
