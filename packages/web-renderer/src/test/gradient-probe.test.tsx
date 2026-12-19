@@ -19,7 +19,7 @@ test('compare native gradients', async () => {
 		omitBackground: false,
 	});
 	let best = Infinity;
-	for (const mode of 'baseline inline white black explicit reverse srgb-linear-test display-p3-test oklab-test lab-test srgb-test split size repeat single pad-186-126-1080-240 pad-0-0-1080-240 pad-186-126-360-240 pad-1-1-164-104 pad-10-10-200-132'.split(
+	for (const mode of 'normal:normal normal:explicit normal:reverse normal:shift normal:double normal:extend normal:percent explicit:normal explicit:explicit explicit:reverse reverse:normal reverse:explicit reverse:reverse shift:normal shift:shift double:normal double:double extend:normal extend:extend percent:normal percent:percent'.split(
 		' ',
 	)) {
 		(window as any).probe = mode;

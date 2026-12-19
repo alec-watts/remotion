@@ -152,110 +152,94 @@ export const getGradientImage = async ({
 	if (style.backgroundRepeat.includes('space')) {
 		const mode = (window as any).probe ?? 'baseline';
 		svg.setAttribute('data-probe', mode);
-		console.log('STYLE', JSON.stringify(paint));
-		const replace = (a: string, b: string) => {
-			box.style.backgroundImage = paint.backgroundImage.replaceAll(a, b);
+		const [xm, ym] = mode.split(':');
+		const make = (deg: number, m: string) => {
+			const normal = 'white 0 3px,transparent 3px 12px';
+			const rev = 'transparent 0 3px,white 3px 6px,transparent 6px 12px';
+			const suffix = Array.from(
+				{length: 5},
+				(_, i) =>
+					'white ' +
+					i * 12 +
+					'px ' +
+					(i * 12 + 3) +
+					'px,transparent ' +
+					(i * 12 + 3) +
+					'px ' +
+					(i * 12 + 12) +
+					'px',
+			).join(',');
+			if (m === 'explicit')
+				return 'linear-gradient(' + deg + 'deg,' + suffix + ')';
+			if (m === 'reverse')
+				return 'repeating-linear-gradient(' + (deg + 180) + 'deg,' + rev + ')';
+			if (m === 'shift')
+				return (
+					'repeating-linear-gradient(' +
+					deg +
+					'deg,white -12px -9px,transparent -9px 0px)'
+				);
+			if (m === 'double')
+				return (
+					'repeating-linear-gradient(' +
+					deg +
+					'deg,' +
+					normal +
+					',white 12px 15px,transparent 15px 24px)'
+				);
+			if (m === 'extend')
+				return (
+					'linear-gradient(' + deg + 'deg,transparent -9px 0px,' + suffix + ')'
+				);
+			if (m === 'percent')
+				return (
+					'repeating-linear-gradient(' +
+					deg +
+					'deg,white 0 5.55555555556%,transparent 5.55555555556% 22.22222222222%)'
+				);
+			if (m === 'reverse-explicit')
+				return (
+					'linear-gradient(' +
+					(deg + 180) +
+					'deg,' +
+					Array.from(
+						{length: 5},
+						(_, i) =>
+							'transparent ' +
+							i * 12 +
+							'px ' +
+							(i * 12 + 3) +
+							'px,white ' +
+							(i * 12 + 3) +
+							'px ' +
+							(i * 12 + 6) +
+							'px',
+					).join(',') +
+					',transparent 54px)'
+				);
+			return 'repeating-linear-gradient(' + deg + 'deg,' + normal + ')';
 		};
-
-		if (mode === 'inline')
-			box.style.backgroundImage = (
-				element as HTMLElement
-			).style.backgroundImage;
-		if (mode === 'white') replace('rgba(0, 0, 0, 0)', 'rgba(255,255,255,0)');
-		if (mode === 'black') replace('transparent', 'rgba(0,0,0,0)');
-		if (mode === 'explicit')
-			box.style.backgroundImage = [90, 0]
-				.map(
-					(deg) =>
-						'linear-gradient(' +
-						deg +
-						'deg,' +
-						Array.from(
-							{length: 5},
-							(_, i) =>
-								'white ' +
-								i * 12 +
-								'px ' +
-								(i * 12 + 3) +
-								'px,transparent ' +
-								(i * 12 + 3) +
-								'px ' +
-								(i * 12 + 12) +
-								'px',
-						).join(',') +
-						')',
-				)
-				.join(',');
-		if (mode === 'reverse')
-			box.style.backgroundImage =
-				'repeating-linear-gradient(270deg,transparent 0 3px,white 3px 6px,transparent 6px 12px),repeating-linear-gradient(180deg,transparent 0 3px,white 3px 6px,transparent 6px 12px)';
-		for (const space of ['srgb-linear', 'display-p3', 'oklab', 'lab', 'srgb'])
-			if (mode === space + '-test')
-				box.style.backgroundImage = [90, 0]
-					.map(
-						(deg) =>
-							'repeating-linear-gradient(' +
-							deg +
-							'deg in ' +
-							space +
-							',white 0 3px,transparent 3px 12px)',
-					)
-					.join(',');
-		if (mode === 'split') {
+		box.style.backgroundImage = make(90, xm) + ',' + make(0, ym);
+		if (xm === 'flip' || ym === 'flip') {
 			const child = box.cloneNode(true) as HTMLElement;
-			child.style.backgroundColor = 'transparent';
-			child.style.backgroundImage =
-				'repeating-linear-gradient(90deg,white 0 3px,transparent 3px 12px)';
-			box.style.backgroundImage =
-				'repeating-linear-gradient(0deg,white 0 3px,transparent 3px 12px)';
-			box.append(child);
-		}
-
-		if (mode === 'size') box.style.backgroundSize = '54px 54px,54px 54px';
-		if (mode === 'repeat') {
-			box.style.backgroundRepeat = 'repeat-x';
-			box.style.backgroundPosition = '0px 2px';
-		}
-
-		if (mode === 'single') {
-			box.style.backgroundRepeat = 'no-repeat';
-			box.style.backgroundImage = [90, 0]
-				.flatMap((deg) =>
-					Array(3).fill(
-						'repeating-linear-gradient(' +
-							deg +
-							'deg,white 0 3px,transparent 3px 12px)',
-					),
-				)
-				.join(',');
-			box.style.backgroundPosition = '0px 2px,54px 2px,108px 2px';
-		}
-
-		if (mode === 'flat') box.style.transform = 'translateZ(0)';
-		if (mode === 'isolated') box.style.isolation = 'isolate';
-		if (mode === 'pixelated') box.style.imageRendering = 'pixelated';
-		if (mode === 'quality') box.style.imageRendering = 'optimizeQuality';
-		if (mode === 'filter') box.style.filter = 'opacity(1)';
-		if (mode === 'opacity') box.style.opacity = '0.99999';
-		if (mode === 'srgb')
-			box.style.backgroundImage = paint.backgroundImage.replaceAll(
-				'deg,',
-				'deg in srgb,',
-			);
-		if (mode === 'svg-srgb') svg.setAttribute('color-interpolation', 'sRGB');
-		if (mode === 'clip') box.style.clipPath = 'inset(0)';
-		if (mode === 'paint') box.style.contain = 'paint';
-		if (mode === 'blend') box.style.backgroundBlendMode = 'normal,normal';
-		if (mode === 'child') {
-			const child = box.cloneNode(true) as HTMLElement;
-			child.style.backgroundColor = 'transparent';
-			child.style.left = '0';
-			child.style.top = '0';
 			box.style.backgroundImage = 'none';
+			child.style.backgroundColor = 'transparent';
+			child.style.height = '54px';
+			child.style.top = '2px';
+			child.style.backgroundPosition = '0 0';
+			child.style.transform =
+				'scale(' +
+				(xm === 'flip' ? -1 : 1) +
+				',' +
+				(ym === 'flip' ? -1 : 1) +
+				')';
+			child.style.backgroundImage =
+				(xm === 'flip' ? make(90, 'reverse') : make(90, xm)) +
+				',' +
+				(ym === 'flip' ? make(0, 'reverse') : make(0, ym));
 			box.append(child);
 		}
 	}
-
 	foreign.appendChild(box);
 	svg.appendChild(foreign);
 	// A page may block data images. Leave the canvas fallback available
