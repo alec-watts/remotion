@@ -60,17 +60,39 @@ test('repeat', async () => {
 		);
 		for (const probe of [
 			'',
-			'stack',
-			'isolated',
-			'separate',
-			'composite',
-			'opaque',
-			'split',
-			'direct',
+			'planes',
+			'color',
+			'flat',
+			'overlay',
 			'readback',
+			'stack',
 		]) {
 			(window as any).layerProbe = probe;
 			const actual = await output();
+			if (!probe || probe === 'planes') {
+				for (const [name, out] of [
+					['first', refs[0]],
+					['stable', refs[1]],
+					['actual', actual],
+				] as const) {
+					const ctx = new OffscreenCanvas(
+						composition.width,
+						composition.height,
+					).getContext('2d')!;
+					ctx.drawImage(await createImageBitmap(out), 0, 0);
+					console.log(
+						'CHECK samples',
+						name,
+						[198, 199, 200, 201, 210, 212, 222, 224, 234, 236, 246, 248]
+							.map((x) =>
+								[132, 133, 134, 135, 143, 144, 145]
+									.map((y) => ctx.getImageData(x, y, 1, 1).data.join(','))
+									.join('/'),
+							)
+							.join('|'),
+					);
+				}
+			}
 			console.log(
 				'CHECK',
 				probe || 'base',

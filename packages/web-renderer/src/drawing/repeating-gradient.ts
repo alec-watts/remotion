@@ -160,11 +160,27 @@ export const getGradientImage = async ({
 		layers.length === 2 &&
 		geometry.backgroundRepeat.includes('space')
 	) {
+		console.log('CHECK layers', probe, JSON.stringify(paint), rect.x, rect.y);
 		const lower = box.cloneNode(false) as HTMLDivElement;
 		lower.style.backgroundImage = layers[1];
 		box.style.backgroundImage = layers[0];
 		box.style.backgroundColor = 'transparent';
-		if (probe === 'stack' || probe === 'isolated' || probe === 'separate') {
+		if (
+			probe === 'planes' ||
+			probe === 'color' ||
+			probe === 'flat' ||
+			probe === 'overlay' ||
+			probe === 'readback'
+		) {
+			lower.style.backgroundColor = 'transparent';
+			box.replaceWith(lower);
+			under = await turnSvgIntoDrawable(svg, new Set(), null);
+			lower.replaceWith(box);
+		} else if (
+			probe === 'stack' ||
+			probe === 'isolated' ||
+			probe === 'separate'
+		) {
 			if (probe === 'isolated') box.style.isolation = 'isolate';
 			if (probe === 'separate') {
 				const other = foreign.cloneNode(false);
@@ -221,6 +237,26 @@ export const paintGradientTile = (
 		if (!source) return false;
 		const lower = underlays.get(image);
 		const probe = (window as any).layerProbe;
+		if (lower && probe === 'planes') {
+			for (const [name, layer] of [
+				['bottom', lower],
+				['top', image],
+			] as const) {
+				const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
+				ctx.drawImage(layer, 0, 0, width, height);
+				console.log(
+					'CHECK layer',
+					name,
+					[0, 1, 2, 3, 12, 14, 24, 26, 36, 38, 48, 50]
+						.map((x) =>
+							[6, 7, 8, 9, 17, 18, 19]
+								.map((y) => ctx.getImageData(x, y, 1, 1).data.join(','))
+								.join('/'),
+						)
+						.join('|'),
+				);
+			}
+		}
 		if (lower && probe === 'composite')
 			source.drawImage(lower, 0, 0, width, height);
 		if (lower && probe === 'opaque') {
@@ -252,6 +288,40 @@ export const paintGradientTile = (
 			}
 		}
 
+		if (lower && ['planes', 'color', 'flat', 'overlay'].includes(probe)) {
+			const draw = (img: HTMLImageElement, options: any) => {
+				const ctx = new OffscreenCanvas(width, height).getContext(
+					'2d',
+					options,
+				)! as OffscreenCanvasRenderingContext2D;
+				ctx.drawImage(img, 0, 0, width, height);
+				return ctx.canvas;
+			};
+			const opts = probe === 'color' ? {colorSpace: 'display-p3'} : {};
+			source.clearRect(0, 0, width, height);
+			source.fillStyle = '#263c61';
+			source.fillRect(0, 0, width, height);
+			for (const img of [lower, image]) {
+				if (probe === 'overlay') {
+					context.drawImage(
+						draw(img, opts),
+						rect.left,
+						rect.top,
+						rect.width,
+						rect.height,
+					);
+					continue;
+				}
+				source.drawImage(
+					probe === 'flat' ? img : draw(img, opts),
+					0,
+					0,
+					width,
+					height,
+				);
+			}
+			if (probe === 'overlay') return true;
+		}
 		if (mode.includes('flush')) source.getImageData(0, 0, 1, 1);
 		context.drawImage(
 			tile,
