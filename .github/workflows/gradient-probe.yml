@@ -28,7 +28,8 @@ jobs:
           bunx playwright install webkit
           status=0
           bunx vitest --run --project webkit || status=1
-          for i in {1..3}; do
-            bunx vitest --run --project webkit src/test/repeating-gradients.test.tsx src/test/gradient-origin.test.tsx || status=1
+          for i in {1..8}; do
+            bunx vitest --run --project webkit src/test/repeating-gradients.test.tsx -t "aligns HTML" || status=1
           done
+          bunx vitest --run --project webkit src/test/extra-spaced.test.tsx || status=1
           exit "$status"
