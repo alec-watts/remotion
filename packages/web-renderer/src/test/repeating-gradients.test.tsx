@@ -19,7 +19,11 @@ import {
 	filteredCaption,
 	repeatingGradients,
 } from './fixtures/repeating-gradients';
-import {captureNativeReference, compareNativePixels} from './native-reference';
+import {
+	captureNativeReference,
+	compareNativePixels,
+	countNativePixels,
+} from './native-reference';
 import {testCompositions} from './utils';
 
 test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', async (t) => {
@@ -57,6 +61,30 @@ test('aligns HTML and SVG conic stops and inherited foreignObject backgrounds', 
 	const next = await captureNativeReference(composition, 0, {
 		omitBackground: false,
 	});
+	for (const [label, img] of Object.entries({first, reference, second, next})) {
+		const delta = await countNativePixels(reference, img);
+		const vsFirst = await countNativePixels(first, img);
+		const decoded = await createImageBitmap(img);
+		const ctx = new OffscreenCanvas(1080, 240).getContext('2d')!;
+		ctx.drawImage(decoded, 0, 0);
+		decoded.close();
+		const data = ctx.getImageData(198, 128, 150, 100).data;
+		let hash = 0;
+		let white = 0;
+		for (let i = 0; i < data.length; i += 4) {
+			const rgb = (data[i] << 16) + (data[i + 1] << 8) + data[i + 2];
+			hash = (Math.imul(hash, 31) + rgb) | 0;
+			if (rgb === 0xffffff) white++;
+		}
+		console.log(
+			'GRIDPROBE',
+			label,
+			delta.mismatchedPixels,
+			vsFirst.mismatchedPixels,
+			hash,
+			white,
+		);
+	}
 	await expectExactPixels(composition, reference, first);
 	await expectExactPixels(composition, reference, second);
 	await expectExactPixels(composition, reference, next);
