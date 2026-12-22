@@ -328,6 +328,31 @@ export const drawRoundedFill = async ({
 			const result = draw(image, true);
 			out = mode === 'readback' ? result : draw(result, false);
 		}
+		if (mode.startsWith('split')) {
+			const images = style.backgroundImage.split(/, (?=repeating-)/);
+			const surface = new OffscreenCanvas(w, h).getContext('2d', {
+				willReadFrequently: mode.includes('cpu'),
+			})!;
+			for (let index = images.length - 1; index >= 0; index--) {
+				const clone = new Image();
+				const svg = new DOMParser().parseFromString(
+					decodeURIComponent(image.src.split(',').slice(1).join(',')),
+					'image/svg+xml',
+				);
+				const box = svg.querySelector('div')!;
+				box.style.backgroundImage = images[index];
+				if (index !== images.length - 1)
+					box.style.backgroundColor = 'transparent';
+				clone.src =
+					'data:image/svg+xml,' +
+					encodeURIComponent(new XMLSerializer().serializeToString(svg));
+				await clone.decode();
+				surface.drawImage(clone, 0, 0);
+			}
+			out = surface.canvas;
+			if (mode.endsWith('copy')) out = draw(draw(out, true), false);
+			if (mode.endsWith('group')) out = draw(draw(image, true), false);
+		}
 		if (mode === 'duplicate-read') {
 			const clone = new Image();
 			clone.src = image.src + '%20';
