@@ -1,4 +1,4 @@
-name: Capture gradient sampling differences on macOS 26
+name: Capture gradient sampling differences on the upstream macOS runner
 on:
   push:
     branches: [codex/gradient-tile-23426]
@@ -8,7 +8,7 @@ jobs:
   compare:
     strategy:
       matrix:
-        os: [macos-26]
+        os: [macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -26,7 +26,8 @@ jobs:
       - working-directory: packages/web-renderer
         run: |
           bunx playwright install webkit
-          for mode in split split-cpu split-copy split-group sync sync-redraw double render readback duplicate-read; do
+          sw_vers
+          for mode in direct split split-cpu split-copy split-group sync sync-redraw double render readback duplicate-read; do
             for order in export native; do
               VITE_SAMPLE_MODE="$mode" VITE_ORDER="$order" bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > "$RUNNER_TEMP/probe.log"
               grep CHECK "$RUNNER_TEMP/probe.log"
