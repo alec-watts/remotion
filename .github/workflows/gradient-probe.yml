@@ -1,0 +1,34 @@
+name: Capture gradient sampling differences on macOS 26
+on:
+  push:
+    branches: [codex/gradient-tile-23426]
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      matrix:
+        os: [macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@3d267786b128fe76c2f16a390aa2448b815359f3
+        with:
+          bun-version: 1.4.3
+      - run: bun ci
+      - run: bunx turbo run make --filter=@remotion/web-renderer --concurrency=3
+      - working-directory: packages/web-renderer
+        run: |
+          bunx playwright install webkit
+          for mode in direct tile read tile-read read-tile tile-read-tile copy-read duplicate-read isolate; do
+            for order in export native; do
+              VITE_SAMPLE_MODE="$mode" VITE_ORDER="$order" bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > "$RUNNER_TEMP/probe.log"
+              grep CHECK "$RUNNER_TEMP/probe.log"
+            done
+          done

@@ -256,6 +256,11 @@ export const drawRoundedFill = async ({
 			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
+		if (
+			style.backgroundRepeat.includes('space') &&
+			(window as any).probe === 'isolate'
+		)
+			paint = paint.replace('style="', 'style="isolation:isolate;');
 		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? paintLeft - outset : 0} ${cssBox ? paintTop - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
@@ -268,6 +273,43 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
+	if (local && style.backgroundRepeat.includes('space')) {
+		const mode = (window as any).probe;
+		const draw = (img: any, read: boolean) => {
+			const c = new OffscreenCanvas(w, h).getContext('2d', {
+				willReadFrequently: read,
+			})!;
+			c.drawImage(img, 0, 0, w, h);
+			return c.canvas;
+		};
+		let out: any = image;
+		if (mode === 'tile') out = draw(image, false);
+		if (mode === 'read') out = draw(image, true);
+		if (mode === 'tile-read') {
+			draw(image, false);
+			out = draw(image, true);
+		}
+		if (mode === 'read-tile') out = draw(draw(image, true), false);
+		if (mode === 'tile-read-tile') {
+			draw(image, false);
+			out = draw(draw(image, true), false);
+		}
+		if (mode === 'copy-read') {
+			const tmp = draw(image, false);
+			(await createImageBitmap(tmp)).close();
+			out = draw(image, true);
+		}
+		if (mode === 'duplicate-read') {
+			const clone = new Image();
+			clone.src = image.src + '%20';
+			await clone.decode();
+			draw(clone, false).getContext('2d')!.getImageData(0, 0, 1, 1);
+			draw(image, false);
+			out = draw(draw(image, true), false);
+		}
+		ctx.drawImage(out, left, top, paintWidth, paintHeight);
+		return true;
+	}
 	// WebKit dithers gradients drawn directly to an accelerated canvas.
 	// CSS uses that sampling for repeated tiles, but not a single fill.
 	if (
