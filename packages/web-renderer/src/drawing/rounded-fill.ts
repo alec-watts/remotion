@@ -299,6 +299,35 @@ export const drawRoundedFill = async ({
 			(await createImageBitmap(tmp)).close();
 			out = draw(image, true);
 		}
+		if (
+			[
+				'sync',
+				'sync-transfer',
+				'sync-redraw',
+				'bitmap',
+				'bitmap-tile',
+				'double',
+				'render',
+				'scalar',
+				'readback',
+			].includes(mode)
+		) {
+			const tile = draw(image, false);
+			if (mode.startsWith('sync'))
+				tile.getContext('2d')!.getImageData(0, 0, 1, 1);
+			if (mode === 'sync-transfer') tile.transferToImageBitmap().close();
+			if (mode === 'sync-redraw' || mode === 'double') draw(image, false);
+			if (mode.startsWith('bitmap')) (await createImageBitmap(image)).close();
+			if (mode === 'bitmap-tile') draw(image, false);
+			if (mode === 'render') await image.decode();
+			if (mode === 'scalar') {
+				const tmp = new OffscreenCanvas(1, 1).getContext('2d')!;
+				tmp.drawImage(image, 0, 0);
+				tmp.getImageData(0, 0, 1, 1);
+			}
+			const result = draw(image, true);
+			out = mode === 'readback' ? result : draw(result, false);
+		}
 		if (mode === 'duplicate-read') {
 			const clone = new Image();
 			clone.src = image.src + '%20';

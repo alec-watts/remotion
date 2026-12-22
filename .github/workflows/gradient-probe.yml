@@ -26,7 +26,7 @@ jobs:
       - working-directory: packages/web-renderer
         run: |
           bunx playwright install webkit
-          for mode in direct tile read tile-read read-tile tile-read-tile copy-read duplicate-read isolate; do
+          for mode in sync sync-transfer sync-redraw bitmap bitmap-tile double render scalar readback duplicate-read; do
             for order in export native; do
               VITE_SAMPLE_MODE="$mode" VITE_ORDER="$order" bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > "$RUNNER_TEMP/probe.log"
               grep CHECK "$RUNNER_TEMP/probe.log"
