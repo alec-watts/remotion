@@ -22,11 +22,11 @@ test('repeat', async () => {
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
-		const first = order === 'export' ? await paint() : null;
 		const ref = await native();
-		const actual = first ?? (await paint());
-		const next = await paint();
-		const again = await native();
+const actual = order === 'native-only' ? await native() : await paint();
+const next = await native();
+const again = await native();
+console.log('CONTROL',order,frame,await diff(ref,actual),await diff(ref,next),await diff(ref,again),await diff(next,again));
  const read=async (b:Blob)=>{
  const img=await createImageBitmap(b);
  const c=new OffscreenCanvas(360,240).getContext('2d')!;
