@@ -8,6 +8,44 @@ export const hasRepeatingGradient = (image: string) =>
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
+// WebKit samples a spaced CSS tile differently on accelerated and
+// readback canvases. Keep the initial accelerated raster independent of
+// the SVG resource used to resolve overlapping stops on the CPU.
+const drawSpacedGradient = async (
+	ctx: OffscreenCanvasRenderingContext2D,
+	image: HTMLImageElement,
+	rect: DOMRect,
+) => {
+	const {width, height, left, top} = rect;
+	const tile = new OffscreenCanvas(width, height);
+	const buffer = new OffscreenCanvas(width, height);
+	try {
+		const accelerated = tile.getContext('2d');
+		const readback = buffer.getContext('2d', {willReadFrequently: true});
+		if (!accelerated || !readback) return false;
+		const source = new Image();
+		source.src = image.src.replace(
+			'image/svg+xml,',
+			'image/svg+xml;charset=utf-8,',
+		);
+		await source.decode();
+		accelerated.drawImage(source, 0, 0);
+		accelerated.getImageData(0, 0, 1, 1);
+		accelerated.clearRect(0, 0, width, height);
+		accelerated.drawImage(image, 0, 0);
+		readback.drawImage(image, 0, 0);
+		accelerated.clearRect(0, 0, width, height);
+		accelerated.drawImage(buffer, 0, 0);
+		ctx.drawImage(tile, left, top, width, height);
+		return true;
+	} catch {
+		return false;
+	} finally {
+		tile.width = 0;
+		buffer.width = 0;
+	}
+};
+
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
@@ -256,11 +294,6 @@ export const drawRoundedFill = async ({
 			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
-		if (
-			style.backgroundRepeat.includes('space') &&
-			(window as any).probe === 'isolate'
-		)
-			paint = paint.replace('style="', 'style="isolation:isolate;');
 		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? paintLeft - outset : 0} ${cssBox ? paintTop - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
@@ -273,47 +306,16 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
-	if (local && style.backgroundRepeat.includes('space')) {
-		const mode = (window as any).probe;
-		const draw = (img: any, read: boolean) => {
-			const c = new OffscreenCanvas(w, h).getContext('2d', {
-				willReadFrequently: read,
-			})!;
-			c.drawImage(img, 0, 0, w, h);
-			return c.canvas;
-		};
-		let out: any = image;
-		if (mode !== 'direct') {
-			const win = window as any;
-			if (!mode.includes('once') || !win.primed) {
-				const clone = new Image();
-				clone.src = mode.includes('same')
-					? image.src
-					: mode.includes('blank')
-						? 'data:image/svg+xml,' +
-							encodeURIComponent(
-								'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>',
-							)
-						: image.src + '%20';
-				await clone.decode();
-				if (!mode.includes('decode')) {
-					const c = mode.includes('tiny')
-						? new OffscreenCanvas(1, 1)
-						: new OffscreenCanvas(w, h);
-					const cx = c.getContext('2d')!;
-					cx.drawImage(clone, 0, 0);
-					if (mode.includes('sync')) cx.getImageData(0, 0, 1, 1);
-					c.width = 0;
-				}
-				win.primed = true;
-			}
-			if (!mode.includes('skip')) draw(image, false);
-			const r = draw(image, true);
-			out = mode.includes('short') ? r : draw(r, false);
-		}
-		ctx.drawImage(out, left, top, paintWidth, paintHeight);
+	if (
+		local &&
+		!slices &&
+		!outset &&
+		style.backgroundRepeat.includes('space') &&
+		hasRepeatingGradient(style.backgroundImage) &&
+		(await drawSpacedGradient(ctx, image, rect))
+	)
 		return true;
-	}
+
 	// WebKit dithers gradients drawn directly to an accelerated canvas.
 	// CSS uses that sampling for repeated tiles, but not a single fill.
 	if (
