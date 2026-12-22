@@ -277,7 +277,7 @@ export const drawRoundedFill = async ({
  const dom=mode.includes('dom');
  const tile=dom?document.createElement('canvas'):new OffscreenCanvas(w,h);
  tile.width=w;tile.height=h;
- const c=tile.getContext('2d',{willReadFrequently:mode.includes('cpu'),alpha:!mode.includes('opaque')})!;
+ const c=tile.getContext('2d',{willReadFrequently:mode.includes('cpu'),alpha:!mode.includes('opaque')}) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
  if(mode.includes('copy'))c.globalCompositeOperation='copy';
  if(mode.includes('smooth')) c.imageSmoothingEnabled=false;
  c.drawImage(image,0,0,w,h);
