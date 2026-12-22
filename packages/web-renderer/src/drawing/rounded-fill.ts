@@ -283,83 +283,33 @@ export const drawRoundedFill = async ({
 			return c.canvas;
 		};
 		let out: any = image;
-		if (mode === 'tile') out = draw(image, false);
-		if (mode === 'read') out = draw(image, true);
-		if (mode === 'tile-read') {
-			draw(image, false);
-			out = draw(image, true);
-		}
-		if (mode === 'read-tile') out = draw(draw(image, true), false);
-		if (mode === 'tile-read-tile') {
-			draw(image, false);
-			out = draw(draw(image, true), false);
-		}
-		if (mode === 'copy-read') {
-			const tmp = draw(image, false);
-			(await createImageBitmap(tmp)).close();
-			out = draw(image, true);
-		}
-		if (
-			[
-				'sync',
-				'sync-transfer',
-				'sync-redraw',
-				'bitmap',
-				'bitmap-tile',
-				'double',
-				'render',
-				'scalar',
-				'readback',
-			].includes(mode)
-		) {
-			const tile = draw(image, false);
-			if (mode.startsWith('sync'))
-				tile.getContext('2d')!.getImageData(0, 0, 1, 1);
-			if (mode === 'sync-transfer') tile.transferToImageBitmap().close();
-			if (mode === 'sync-redraw' || mode === 'double') draw(image, false);
-			if (mode.startsWith('bitmap')) (await createImageBitmap(image)).close();
-			if (mode === 'bitmap-tile') draw(image, false);
-			if (mode === 'render') await image.decode();
-			if (mode === 'scalar') {
-				const tmp = new OffscreenCanvas(1, 1).getContext('2d')!;
-				tmp.drawImage(image, 0, 0);
-				tmp.getImageData(0, 0, 1, 1);
-			}
-			const result = draw(image, true);
-			out = mode === 'readback' ? result : draw(result, false);
-		}
-		if (mode.startsWith('split')) {
-			const images = style.backgroundImage.split(/, (?=repeating-)/);
-			const surface = new OffscreenCanvas(w, h).getContext('2d', {
-				willReadFrequently: mode.includes('cpu'),
-			})!;
-			for (let index = images.length - 1; index >= 0; index--) {
+		if (mode !== 'direct') {
+			const win = window as any;
+			if (!mode.includes('once') || !win.primed) {
 				const clone = new Image();
-				const svg = new DOMParser().parseFromString(
-					decodeURIComponent(image.src.split(',').slice(1).join(',')),
-					'image/svg+xml',
-				);
-				const box = svg.querySelector('div')!;
-				box.style.backgroundImage = images[index];
-				if (index !== images.length - 1)
-					box.style.backgroundColor = 'transparent';
-				clone.src =
-					'data:image/svg+xml,' +
-					encodeURIComponent(new XMLSerializer().serializeToString(svg));
+				clone.src = mode.includes('same')
+					? image.src
+					: mode.includes('blank')
+						? 'data:image/svg+xml,' +
+							encodeURIComponent(
+								'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>',
+							)
+						: image.src + '%20';
 				await clone.decode();
-				surface.drawImage(clone, 0, 0);
+				if (!mode.includes('decode')) {
+					const c = mode.includes('tiny')
+						? new OffscreenCanvas(1, 1)
+						: new OffscreenCanvas(w, h);
+					const cx = c.getContext('2d')!;
+					cx.drawImage(clone, 0, 0);
+					if (mode.includes('sync')) cx.getImageData(0, 0, 1, 1);
+					c.width = 0;
+				}
+				win.primed = true;
 			}
-			out = surface.canvas;
-			if (mode.endsWith('copy')) out = draw(draw(out, true), false);
-			if (mode.endsWith('group')) out = draw(draw(image, true), false);
-		}
-		if (mode === 'duplicate-read') {
-			const clone = new Image();
-			clone.src = image.src + '%20';
-			await clone.decode();
-			draw(clone, false).getContext('2d')!.getImageData(0, 0, 1, 1);
-			draw(image, false);
-			out = draw(draw(image, true), false);
+			if (!mode.includes('skip')) draw(image, false);
+			const r = draw(image, true);
+			out = mode.includes('short') ? r : draw(r, false);
 		}
 		ctx.drawImage(out, left, top, paintWidth, paintHeight);
 		return true;
