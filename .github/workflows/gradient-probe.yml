@@ -27,4 +27,9 @@ jobs:
         run: |
           bunx playwright install webkit
           sw_vers
-          for i in 1 2 3; do bunx vitest --run --maxWorkers=1 --project webkit src/test/repeating-gradients.test.tsx; done
+          for mode in direct cpu readback origin dom dom-cpu opaque opaque-cpu copy copy-cpu smooth smooth-cpu; do
+            for order in export native; do
+              VITE_SAMPLE_MODE="$mode" VITE_ORDER="$order" bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > "$RUNNER_TEMP/probe.log"
+              grep -E 'CHECK|DELTA' "$RUNNER_TEMP/probe.log"
+            done
+          done

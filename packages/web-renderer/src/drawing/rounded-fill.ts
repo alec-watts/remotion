@@ -8,44 +8,6 @@ export const hasRepeatingGradient = (image: string) =>
 
 const cache = new WeakMap<Element, {key: string; image: HTMLImageElement}>();
 
-// WebKit samples a spaced CSS tile differently on accelerated and
-// readback canvases. Keep the initial accelerated raster independent of
-// the SVG resource used to resolve overlapping stops on the CPU.
-const drawSpacedGradient = async (
-	ctx: OffscreenCanvasRenderingContext2D,
-	image: HTMLImageElement,
-	rect: DOMRect,
-) => {
-	const {width, height, left, top} = rect;
-	const tile = new OffscreenCanvas(width, height);
-	const buffer = new OffscreenCanvas(width, height);
-	try {
-		const accelerated = tile.getContext('2d');
-		const readback = buffer.getContext('2d', {willReadFrequently: true});
-		if (!accelerated || !readback) return false;
-		const source = new Image();
-		source.src = image.src.replace(
-			'image/svg+xml,',
-			'image/svg+xml;charset=utf-8,',
-		);
-		await source.decode();
-		accelerated.drawImage(source, 0, 0);
-		accelerated.getImageData(0, 0, 1, 1);
-		accelerated.clearRect(0, 0, width, height);
-		accelerated.drawImage(image, 0, 0);
-		readback.drawImage(image, 0, 0);
-		accelerated.clearRect(0, 0, width, height);
-		accelerated.drawImage(buffer, 0, 0);
-		ctx.drawImage(tile, left, top, width, height);
-		return true;
-	} catch {
-		return false;
-	} finally {
-		tile.width = 0;
-		buffer.width = 0;
-	}
-};
-
 // Chromium rasterizes a clipped canvas fill differently from a rounded
 // CSS box. An SVG image paints the curve and the color in a single pass.
 export const drawRoundedFill = async ({
@@ -306,17 +268,25 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
-	if (
-		local &&
-		!slices &&
-		!outset &&
-		style.backgroundRepeat.includes('space') &&
-		hasRepeatingGradient(style.backgroundImage) &&
-		(await drawSpacedGradient(ctx, image, rect))
-	)
-		return true;
-
-	// WebKit dithers gradients drawn directly to an accelerated canvas.
+	if(local && style.backgroundRepeat.includes('space')){
+ const mode=(window as any).probe;
+ if(mode==='readback'||mode==='origin'){
+   return drawImageThroughReadbackCanvas({preserveOrigin:mode==='origin',context:ctx,drawable:image,fitted:rect});
+ }
+ if(mode!=='direct'){
+ const dom=mode.includes('dom');
+ const tile=dom?document.createElement('canvas'):new OffscreenCanvas(w,h);
+ tile.width=w;tile.height=h;
+ const c=tile.getContext('2d',{willReadFrequently:mode.includes('cpu'),alpha:!mode.includes('opaque')})!;
+ if(mode.includes('copy'))c.globalCompositeOperation='copy';
+ if(mode.includes('smooth')) c.imageSmoothingEnabled=false;
+ c.drawImage(image,0,0,w,h);
+ ctx.drawImage(tile,left,top,paintWidth,paintHeight);
+ tile.width=0;
+ return true;
+ }
+}
+ // WebKit dithers gradients drawn directly to an accelerated canvas.
 	// CSS uses that sampling for repeated tiles, but not a single fill.
 	if (
 		local &&
