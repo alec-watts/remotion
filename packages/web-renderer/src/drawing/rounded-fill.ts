@@ -268,31 +268,29 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
-	if(local && style.backgroundRepeat.includes('space')){
- const mode=(window as any).probe;
- if(mode==='readback'||mode==='origin'){
-   return drawImageThroughReadbackCanvas({preserveOrigin:mode==='origin',context:ctx,drawable:image,fitted:rect});
- }
- if(mode!=='direct'){
- const dom=mode.includes('dom');
- const tile=dom?document.createElement('canvas'):new OffscreenCanvas(w,h);
- tile.width=w;tile.height=h;
- const c=tile.getContext('2d',{willReadFrequently:mode.includes('cpu'),alpha:!mode.includes('opaque')}) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
- if(mode.includes('copy'))c.globalCompositeOperation='copy';
- if(mode.includes('smooth')) c.imageSmoothingEnabled=false;
- c.drawImage(image,0,0,w,h);
- ctx.drawImage(tile,left,top,paintWidth,paintHeight);
- tile.width=0;
- return true;
- }
-}
- // WebKit dithers gradients drawn directly to an accelerated canvas.
+	// WebKit caches repeated gradient tiles on the first paint. Rasterize
+	// the tile on an accelerated surface before compositing translucent
+	// stops on the readback canvas.
+	const spaced =
+		local &&
+		!slices &&
+		!outset &&
+		style.backgroundRepeat.includes('space') &&
+		hasRepeatingGradient(style.backgroundImage);
+	if (spaced) {
+		const tile = new OffscreenCanvas(1, 1);
+		tile.getContext('2d')?.drawImage(image, 0, 0);
+		tile.width = 0;
+	}
+
+	// WebKit dithers gradients drawn directly to an accelerated canvas.
 	// CSS uses that sampling for repeated tiles, but not a single fill.
 	if (
 		local &&
 		!slices &&
 		!outset &&
-		(style.backgroundRepeat === 'no-repeat' ||
+		(spaced ||
+			style.backgroundRepeat === 'no-repeat' ||
 			(style.backgroundSize === 'auto' &&
 				style.backgroundPosition === '0% 0%')) &&
 		drawImageThroughReadbackCanvas({
