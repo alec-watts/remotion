@@ -170,8 +170,13 @@ export const drawRoundedFill = async ({
 	// WebKit clips the contents of foreignObject to its viewport. Paint
 	// at the local origin there and position the image when drawing it.
 	const local = cssBox && isWebKit(navigator.userAgent);
-	const paintLeft = local ? 0 : left;
-	const paintTop = local ? 0 : top;
+	const variant =
+		local && style.backgroundRepeat.includes('space')
+			? (window as any).probe
+			: '';
+	const full = variant === 'position' || variant === 'viewport';
+	const paintLeft = full ? left : local ? 0 : left;
+	const paintTop = full ? top : local ? 0 : top;
 	const layers = cssBox
 		? {
 				position: 'absolute',
@@ -215,6 +220,49 @@ export const drawRoundedFill = async ({
 			});
 			box.style.setProperty('corner-shape', shape);
 			let root = box;
+			if (variant) {
+				if (variant === 'rows')
+					box.style.backgroundImage =
+						style.backgroundImage.split(/, (?=repeating-)/)[1];
+				if (variant === 'columns')
+					box.style.backgroundImage =
+						style.backgroundImage.split(/, (?=repeating-)/)[0];
+				if (variant === 'single')
+					box.style.backgroundRepeat = 'repeat no-repeat';
+				if (variant === 'scale') box.style.transform = 'scale(1.0000001)';
+				if (variant === 'translate')
+					box.style.transform = 'translate(0.001px,0.001px)';
+				if (variant === 'pattern') box.style.backgroundRepeat = 'repeat';
+				if (variant === 'pixelated') box.style.imageRendering = 'pixelated';
+				if (variant === 'isolate') box.style.isolation = 'isolate';
+				if (variant === 'layer') box.style.transform = 'translateZ(0)';
+				if (variant === 'opaque') box.style.backgroundColor = 'transparent';
+				if (variant === 'normal') {
+					box.style.position = 'static';
+				}
+				if (variant === 'position' || variant === 'viewport') {
+					root = document.createElement('div');
+					root.style.cssText = 'position:relative;width:360px;height:240px';
+					root.append(box);
+				}
+				if (variant === 'srgb')
+					box.style.backgroundImage = style.backgroundImage.replaceAll(
+						'linear-gradient(',
+						'linear-gradient(in srgb ',
+					);
+				if (variant === 'split' || variant === 'split-layer') {
+					const parts = style.backgroundImage.split(/, (?=repeating-)/);
+					box.style.backgroundImage = parts[1];
+					const over = document.createElement('div');
+					over.style.cssText = box.style.cssText;
+					over.style.backgroundColor = 'transparent';
+					over.style.backgroundImage = parts[0];
+					if (variant === 'split-layer') over.style.transform = 'translateZ(0)';
+					box.append(over);
+				}
+				if (variant === 'blend')
+					box.style.backgroundBlendMode = 'normal, normal';
+			}
 			if (slices) {
 				// Use inline paint for the same antialiasing at curved edges.
 				// A zero-size font and an empty spacer reproduce the measured
@@ -253,10 +301,23 @@ export const drawRoundedFill = async ({
 				}
 			}
 
-			paint = `<foreignObject overflow="visible" width="${width}" height="${height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
+			paint = `<foreignObject overflow="visible" width="${full ? 360 : width}" height="${full ? 240 : height}">${new XMLSerializer().serializeToString(root)}</foreignObject>`;
 		}
 
 		const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${cssBox ? paintLeft - outset : 0} ${cssBox ? paintTop - outset : 0} ${paintWidth} ${paintHeight}">${paint}</svg>`;
+		if (variant === 'viewport') {
+			image = new Image();
+			image.src =
+				'data:image/svg+xml,' +
+				encodeURIComponent(
+					'<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240">' +
+						paint +
+						'</svg>',
+				);
+			await image.decode();
+			ctx.drawImage(image, 0, 0);
+			return true;
+		}
 		image = new Image();
 		image.src = 'data:image/svg+xml,' + encodeURIComponent(markup);
 		try {
@@ -268,25 +329,11 @@ export const drawRoundedFill = async ({
 		cache.set(element, {key, image});
 	}
 
-	if(local && style.backgroundRepeat.includes('space')){
- const mode=(window as any).probe;
- if(mode==='readback'||mode==='origin'){
-   return drawImageThroughReadbackCanvas({preserveOrigin:mode==='origin',context:ctx,drawable:image,fitted:rect});
- }
- if(mode!=='direct'){
- const dom=mode.includes('dom');
- const tile=dom?document.createElement('canvas'):new OffscreenCanvas(w,h);
- tile.width=w;tile.height=h;
- const c=tile.getContext('2d',{willReadFrequently:mode.includes('cpu'),alpha:!mode.includes('opaque')}) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
- if(mode.includes('copy'))c.globalCompositeOperation='copy';
- if(mode.includes('smooth')) c.imageSmoothingEnabled=false;
- c.drawImage(image,0,0,w,h);
- ctx.drawImage(tile,left,top,paintWidth,paintHeight);
- tile.width=0;
- return true;
- }
-}
- // WebKit dithers gradients drawn directly to an accelerated canvas.
+	if (variant === 'opaque') {
+		ctx.fillStyle = color;
+		ctx.fillRect(left, top, paintWidth, paintHeight);
+	}
+	// WebKit dithers gradients drawn directly to an accelerated canvas.
 	// CSS uses that sampling for repeated tiles, but not a single fill.
 	if (
 		local &&

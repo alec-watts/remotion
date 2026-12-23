@@ -27,9 +27,4 @@ jobs:
         run: |
           bunx playwright install webkit
           sw_vers
-          for mode in direct; do
-            for order in native-only with-export; do
-              VITE_SAMPLE_MODE="$mode" VITE_ORDER="$order" bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx > "$RUNNER_TEMP/probe.log"
-              grep -E 'CONTROL|DELTA|TILE' "$RUNNER_TEMP/probe.log"
-            done
-          done
+          bunx vitest --run --maxWorkers=1 --project webkit src/test/local-native4748.test.tsx

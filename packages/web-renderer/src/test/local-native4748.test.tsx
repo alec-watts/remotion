@@ -4,10 +4,7 @@ import {renderStillOnWeb} from '../render-still-on-web';
 import {repeatingGradients as composition} from './fixtures/repeating-gradients';
 import {captureNativeReference, countNativePixels} from './native-reference';
 test('repeat', async () => {
-	const mode = import.meta.env.VITE_SAMPLE_MODE,
-		order = import.meta.env.VITE_ORDER;
-	(window as any).probe = mode;
-	for (const frame of [0, 1, 2, 3]) {
+	for (const frame of [0, 3]) {
 		const diff = async (a: Blob, b: Blob) =>
 			(await countNativePixels(a, b)).mismatchedPixels;
 		const native = () =>
@@ -22,87 +19,84 @@ test('repeat', async () => {
 					allowHtmlInCanvas: false,
 				})
 			).blob({format: 'png'});
+		const cold = await native();
 		const ref = await native();
-		const actual = order === 'native-only' ? await native() : await paint();
 		const next = await native();
-		const again = await native();
 		console.log(
-			'CONTROL',
-			order,
+			'BASELINE',
 			frame,
-			await diff(ref, actual),
+			await diff(cold, ref),
 			await diff(ref, next),
-			await diff(ref, again),
-			await diff(next, again),
 		);
-		const read = async (b: Blob) => {
-			const img = await createImageBitmap(b);
-			const c = new OffscreenCanvas(360, 240).getContext('2d')!;
-			c.drawImage(img, 0, 0);
-			img.close();
-			return c.getImageData(0, 0, 360, 240).data;
-		};
-		const a = await read(ref),
-			b = await read(actual);
-		const signature = (pixels: Uint8ClampedArray) => {
-			const stats = [];
-			for (const oy of [126, 174])
-				for (const ox of [186, 240, 294]) {
-					let hash = 0,
-						nearWhite = 0,
-						white = 0;
-					for (let y = oy; y < oy + 48; y++)
-						for (let x = ox; x < ox + 54; x++) {
-							const k = 4 * (y * 360 + x);
-							const rgb =
-								pixels[k] * 65536 + pixels[k + 1] * 256 + pixels[k + 2];
-							if (rgb === 16777215) white++;
-							else if (pixels[k] > 249) nearWhite++;
-							hash = Math.imul(hash ^ rgb, 16777619) >>> 0;
-						}
-					stats.push([hash, white, nearWhite]);
+		for (const mode of [
+			'direct',
+			'rows',
+			'columns',
+			'single',
+			'scale',
+			'translate',
+			'pattern',
+			'viewport',
+			'normal',
+			'pixelated',
+			'isolate',
+			'layer',
+			'opaque',
+			'split',
+			'split-layer',
+			'srgb',
+			'direct',
+		]) {
+			(window as any).probe = mode;
+			const actual = await paint();
+			const read = async (b: Blob) => {
+				const img = await createImageBitmap(b);
+				const c = new OffscreenCanvas(360, 240).getContext('2d')!;
+				c.drawImage(img, 0, 0);
+				img.close();
+				return c.getImageData(0, 0, 360, 240).data;
+			};
+			const a = await read(ref),
+				b = await read(actual);
+			let above = 0,
+				hits = 0,
+				max = 0;
+			const rows = new Map<number, number>();
+			const cols = new Map<number, number>();
+			for (let y = 0; y < 240; y++)
+				for (let x = 0; x < 360; x++) {
+					const k = (y * 360 + x) * 4;
+					const d = Math.max(
+						...[0, 1, 2, 3].map((i) => Math.abs(a[k + i] - b[k + i])),
+					);
+					if (!d) continue;
+					if (hits < 2)
+						console.log(
+							'PAIR',
+							frame,
+							mode,
+							x,
+							y,
+							a.slice(k, k + 4).join(','),
+							b.slice(k, k + 4).join(','),
+						);
+					if (x < 186 || y < 126) above++;
+					max = Math.max(max, d);
+					hits++;
+					rows.set(y, (rows.get(y) || 0) + 1);
+					cols.set(x, (cols.get(x) || 0) + 1);
 				}
-			return stats;
-		};
-		for (const [i, img] of [
-			a,
-			b,
-			await read(next),
-			await read(again),
-		].entries())
-			console.log('TILE', order, frame, i, JSON.stringify(signature(img)));
-
-		const counts = new Map<string, number>();
-		const q = [0, 0, 0, 0];
-		for (let i = 0; i < a.length; i += 4) {
-			const k = i / 4,
-				x = k % 360,
-				y = Math.floor(k / 360);
-			const before = a.slice(i, i + 4).join(','),
-				after = b.slice(i, i + 4).join(',');
-			if (before === after) continue;
-			const pair = before + '>' + after;
-			counts.set(pair, (counts.get(pair) || 0) + 1);
-			q[+(x >= 180) + 2 * +(y >= 120)]++;
+			console.log(
+				'SAMPLE',
+				frame,
+				mode,
+				hits,
+				max,
+				above,
+				JSON.stringify([...rows].slice(0, 5)),
+				JSON.stringify([...cols].slice(0, 5)),
+			);
 		}
-		console.log(
-			'DELTA',
-			mode,
-			order,
-			frame,
-			q.join(','),
-			JSON.stringify([...counts].sort((a, b) => b[1] - a[1]).slice(0, 4)),
-		);
-
-		console.log(
-			'CHECK',
-			mode,
-			order,
-			frame,
-			await diff(ref, actual),
-			await diff(ref, next),
-			await diff(ref, again),
-			await diff(actual, next),
-		);
+		console.log('AFTER', frame, await diff(ref, await native()));
 	}
-}, 60000);
+}, 90000);
