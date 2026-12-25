@@ -3,16 +3,17 @@ import '../symbol-dispose';
 import {renderFramesOnWeb} from '../render-still-on-web';
 import {tiltedMask} from './fixtures/tilted-mask';
 test('diagnostic',async()=>{
-for(const mode of ['normal','outline','nomultisample','nodither','read','reverse']){
+for(const mode of ['normal','outline','nomultisample','nodither','read','highprecision']){
  const proto=OffscreenCanvas.prototype,original=proto.getContext;
  proto.getContext=function(type,opts){
  const context=original.call(this,type,mode==='nomultisample'&&type==='webgl'?{...opts,antialias:false}:mode==='read'&&type==='2d'?{...opts,willReadFrequently:true}:opts);
  if(type==='webgl'&&mode==='nodither')context.disable(context.DITHER);
+ if(type==='webgl'&&mode==='highprecision'){const shader=context.shaderSource.bind(context);context.shaderSource=(a,b)=>shader(a,b.replaceAll('mediump','highp'));}
  return context;
  };
  const style=document.createElement('style');if(mode==='outline')style.textContent='div {outline:0px solid transparent !important}';document.head.appendChild(style);
  for(const start of [6,9,12]){
- const frames=mode==='reverse'?[start+2,start,start+1,start+2,start]:[start,start+1,start+2,start,start+2];
+ const frames=[start,start+1,start+2];
  const results=await renderFramesOnWeb({composition:tiltedMask,allowHtmlInCanvas:false,frames,inputProps:{},licenseKey:'free-license'});
  const arrays=[];
  for(const item of results){
